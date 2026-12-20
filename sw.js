@@ -1,11 +1,12 @@
 /* GlowUp — service worker (cache offline) */
-const CACHE = "glowup-v5";
+const CACHE = "glowup-v6";
 const ASSETS = [
   "./",
   "./index.html",
   "./styles.css",
   "./app.js",
   "./coach.js",
+  "./ai.js",
   "./manifest.webmanifest",
   "./icon-192.png",
   "./icon-512.png",

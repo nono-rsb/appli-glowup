@@ -185,6 +185,25 @@
         <input type="file" id="skinPhotoInput" accept="image/*" capture="user" hidden />
         <div id="skinGallery" class="photo-gallery"></div>
 
+        <h2 class="section-title">Coach IA — analyse peau 🤖</h2>
+        <div class="ai-panel">
+          <div id="aiKeyBlock">
+            <p class="hint">Analyse ta dernière photo peau avec l'IA Google Gemini (gratuite). Ta clé reste <b>sur ton appareil</b>, elle n'est jamais envoyée ailleurs qu'à Google.</p>
+            <div class="ai-key-row">
+              <input type="password" id="aiKeyInput" placeholder="Colle ta clé API Gemini ici" autocomplete="off" />
+              <button class="btn-ghost" id="aiKeySave">OK</button>
+            </div>
+            <a class="ai-link" id="aiKeyGet" href="https://aistudio.google.com/apikey" target="_blank" rel="noopener">🔑 Obtenir une clé gratuite (Google AI Studio)</a>
+          </div>
+          <div id="aiKeyReady" class="ai-key-ready" hidden>
+            <span class="ai-ok">✅ Clé configurée</span>
+            <button class="ai-link-btn" id="aiKeyChange">changer</button>
+          </div>
+          <button class="btn-primary" id="aiAnalyzeSkin">✨ Analyser ma dernière photo peau</button>
+          <div id="aiSkinResult" class="ai-result"></div>
+          <p class="ai-disclaimer">💜 Conseils bien-être généraux et bienveillants — ce n'est pas un avis médical, et tu es déjà bien comme tu es. Pour un souci de peau, vois un·e dermatologue.</p>
+        </div>
+
         <div class="row-between">
           <h2 class="section-title no-margin">Soins & fréquences 🗓️</h2>
           <button class="btn-ghost" id="addCareBtn">+ Soin</button>
@@ -220,6 +239,13 @@
 
         <h2 class="section-title">Badges 🏅</h2>
         <div id="badgeGrid" class="badge-grid"></div>
+
+        <h2 class="section-title">Bilan IA de ma progression 🤖</h2>
+        <div class="ai-panel">
+          <p class="hint">L'IA analyse tes données (séries, poids, séances, humeur, peau…) et te fait un bilan motivant avec des conseils. <span id="aiProgressNoKey">Configure d'abord ta clé Gemini dans l'onglet Look ✨.</span></p>
+          <button class="btn-primary" id="aiAnalyzeProgress">✨ Faire le bilan de mon glow-up</button>
+          <div id="aiProgressResult" class="ai-result"></div>
+        </div>
 
         <div class="row-between">
           <h2 class="section-title no-margin">Photos de progression 📸</h2>
@@ -353,6 +379,7 @@
   <div id="toast" class="toast"></div>
 
   <script src="app.js"></script>
+  <script src="ai.js"></script>
   <script type="module" src="coach.js"></script>
 </body>
 </html>
