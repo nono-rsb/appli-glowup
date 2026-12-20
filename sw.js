@@ -1,5 +1,5 @@
-/* GlowUp — service worker (cache offline) */
-const CACHE = "glowup-v7";
+/* Mogup — service worker (cache offline) */
+const CACHE = "mogup-v8";
 const ASSETS = [
   "./",
   "./index.html",
@@ -8,6 +8,7 @@ const ASSETS = [
   "./coach.js",
   "./ai.js",
   "./manifest.webmanifest",
+  "./icon.svg",
   "./icon-192.png",
   "./icon-512.png",
   "./apple-touch-icon.png",

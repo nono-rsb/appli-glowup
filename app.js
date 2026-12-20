@@ -1,5 +1,5 @@
 /* ============================================================
-   GlowUp — app logique (vanilla JS, données locales)
+   Mogup — app logique (vanilla JS, données locales)
    ============================================================ */
 
 const STORE_KEY = "glowup.v1";
@@ -710,7 +710,7 @@ function renderProgres() {
   if (typeof renderBadges === "function") renderBadges();
 }
 $("#resetBtn").addEventListener("click", () => {
-  if (confirm("Effacer toutes tes données GlowUp ? Cette action est irréversible.")) {
+  if (confirm("Effacer toutes tes données Mogup ? Cette action est irréversible.")) {
     localStorage.removeItem(STORE_KEY);
     state = loadState();
     toast("Données réinitialisées");
@@ -775,7 +775,7 @@ function scheduleReminders() {
     if (next <= now) next.setDate(next.getDate() + 1);
     const delay = next - now;
     if (delay > 0 && delay < 26 * 3600e3) {
-      const id = setTimeout(() => { fireNotif("GlowUp ✨", r.label); scheduleReminders(); }, delay);
+      const id = setTimeout(() => { fireNotif("Mogup ✨", r.label); scheduleReminders(); }, delay);
       reminderTimers.push(id);
     }
   });
@@ -816,9 +816,9 @@ $("#enableNotifBtn").addEventListener("click", async () => {
   if (!("Notification" in window)) { toast("Non supporté ici"); return; }
   const p = await Notification.requestPermission();
   updateNotifState(); scheduleReminders();
-  if (p === "granted") { toast("Notifications activées 🔔"); fireNotif("GlowUp ✨", "C'est parti ! Tu recevras tes rappels ici."); }
+  if (p === "granted") { toast("Notifications activées 🔔"); fireNotif("Mogup ✨", "C'est parti ! Tu recevras tes rappels ici."); }
 });
-$("#testNotifBtn").addEventListener("click", () => fireNotif("GlowUp ✨", "Ceci est un rappel de test. Reste régulier·e 💪"));
+$("#testNotifBtn").addEventListener("click", () => fireNotif("Mogup ✨", "Ceci est un rappel de test. Reste régulier·e 💪"));
 
 /* ============================================================
    PHOTOS DE PROGRESSION (stockage local séparé)
@@ -1329,7 +1329,7 @@ $("#timerReset").addEventListener("click", resetTimer);
 
 function exportData() {
   const payload = {
-    app: "GlowUp", version: 1, exportedAt: new Date().toISOString(),
+    app: "Mogup", version: 1, exportedAt: new Date().toISOString(),
     state: localStorage.getItem(STORE_KEY),
     photos: localStorage.getItem(PHOTO_KEY),
     skinPhotos: localStorage.getItem(SKINPHOTO_KEY),
@@ -1338,7 +1338,7 @@ function exportData() {
     const blob = new Blob([JSON.stringify(payload)], { type: "application/json" });
     const url = URL.createObjectURL(blob);
     const a = document.createElement("a");
-    a.href = url; a.download = `glowup-sauvegarde-${todayKey()}.json`;
+    a.href = url; a.download = `mogup-sauvegarde-${todayKey()}.json`;
     document.body.appendChild(a); a.click(); a.remove();
     setTimeout(() => URL.revokeObjectURL(url), 1500);
     toast("Sauvegarde exportée 💾");
@@ -1353,7 +1353,7 @@ $("#importInput").addEventListener("change", (e) => {
   reader.onload = () => {
     try {
       const data = JSON.parse(reader.result);
-      if (data.app !== "GlowUp" || !data.state) { toast("Fichier GlowUp invalide"); return; }
+      if ((data.app !== "Mogup" && data.app !== "GlowUp") || !data.state) { toast("Fichier Mogup invalide"); return; }
       if (!confirm("Importer cette sauvegarde ? Tes données actuelles seront remplacées.")) return;
       localStorage.setItem(STORE_KEY, data.state);
       if (data.photos) localStorage.setItem(PHOTO_KEY, data.photos); else localStorage.removeItem(PHOTO_KEY);
@@ -1382,17 +1382,20 @@ function shareStatsCard() {
   const x = c.getContext("2d");
   // Fond dégradé
   const g = x.createLinearGradient(0, 0, W, H);
-  g.addColorStop(0, "#a877ff"); g.addColorStop(1, "#ff9ec7");
+  g.addColorStop(0, "#2fe0c8"); g.addColorStop(0.5, "#7c5cff"); g.addColorStop(1, "#ff5ca8");
   x.fillStyle = g; x.fillRect(0, 0, W, H);
   // Carte intérieure sombre
   const pad = 70, r = 48;
   const rr = (X, Y, w, h, rad) => { x.beginPath(); x.moveTo(X + rad, Y); x.arcTo(X + w, Y, X + w, Y + h, rad); x.arcTo(X + w, Y + h, X, Y + h, rad); x.arcTo(X, Y + h, X, Y, rad); x.arcTo(X, Y, X + w, Y, rad); x.closePath(); };
-  x.fillStyle = "rgba(14,14,18,0.92)";
+  x.fillStyle = "rgba(10,11,17,0.92)";
   rr(pad, pad, W - 2 * pad, H - 2 * pad, r); x.fill();
 
-  x.textAlign = "center"; x.fillStyle = "#ffffff";
-  x.font = "900 76px -apple-system, Segoe UI, Roboto, sans-serif";
-  x.fillText("✦ GlowUp", W / 2, 230);
+  x.textAlign = "center";
+  const titleGrad = x.createLinearGradient(W / 2 - 220, 0, W / 2 + 220, 0);
+  titleGrad.addColorStop(0, "#2fe0c8"); titleGrad.addColorStop(0.5, "#b9a5ff"); titleGrad.addColorStop(1, "#ff5ca8");
+  x.fillStyle = titleGrad;
+  x.font = "900 82px -apple-system, Segoe UI, Roboto, sans-serif";
+  x.fillText("Mogup ✦", W / 2, 230);
   x.fillStyle = "#a0a0b2"; x.font = "500 34px -apple-system, Segoe UI, Roboto, sans-serif";
   x.fillText("Mon bilan — " + new Date().toLocaleDateString("fr-FR", { day: "numeric", month: "long", year: "numeric" }), W / 2, 290);
 
@@ -1413,7 +1416,7 @@ function shareStatsCard() {
     const cy = startY + Math.floor(i / cols) * (th + gap);
     x.fillStyle = "rgba(255,255,255,0.06)"; rr(cx, cy, tw, th, 28); x.fill();
     const tg = x.createLinearGradient(cx, cy, cx + tw, cy);
-    tg.addColorStop(0, "#b98cff"); tg.addColorStop(1, "#ff9ec7");
+    tg.addColorStop(0, "#5ad9c8"); tg.addColorStop(0.5, "#9b86ff"); tg.addColorStop(1, "#ff7ab8");
     x.fillStyle = tg; x.textAlign = "center";
     x.font = "900 72px -apple-system, Segoe UI, Roboto, sans-serif";
     x.fillText(t[0], cx + tw / 2, cy + 92);
@@ -1425,13 +1428,13 @@ function shareStatsCard() {
 
   c.toBlob(async (blob) => {
     if (!blob) { toast("Génération impossible"); return; }
-    const file = new File([blob], "glowup-stats.png", { type: "image/png" });
+    const file = new File([blob], "mogup-stats.png", { type: "image/png" });
     if (navigator.canShare && navigator.canShare({ files: [file] })) {
-      try { await navigator.share({ files: [file], title: "Mon GlowUp ✨" }); return; } catch { /* annulé → fallback */ }
+      try { await navigator.share({ files: [file], title: "Mon Mogup ✨" }); return; } catch { /* annulé → fallback */ }
     }
     const url = URL.createObjectURL(blob);
     const a = document.createElement("a");
-    a.href = url; a.download = "glowup-stats-" + todayKey() + ".png";
+    a.href = url; a.download = "mogup-stats-" + todayKey() + ".png";
     document.body.appendChild(a); a.click(); a.remove();
     setTimeout(() => URL.revokeObjectURL(url), 1500);
     toast("Carte stats enregistrée 📸");

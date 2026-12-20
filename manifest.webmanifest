@@ -1,11 +1,11 @@
 {
-  "name": "GlowUp — Physique · Mental · Lookmaxing",
-  "short_name": "GlowUp",
+  "name": "Mogup — Physique · Mental · Lookmaxing",
+  "short_name": "Mogup",
   "description": "Routine physique, mentale et lookmaxing pour devenir la meilleure version de toi.",
   "start_url": "./index.html",
   "display": "standalone",
-  "background_color": "#0e0e12",
-  "theme_color": "#0e0e12",
+  "background_color": "#0a0b11",
+  "theme_color": "#0a0b11",
   "orientation": "portrait",
   "lang": "fr",
   "icons": [

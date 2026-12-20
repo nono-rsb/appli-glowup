@@ -1,5 +1,5 @@
 /* ============================================================
-   GlowUp — Coach IA (Google Gemini)
+   Mogup — Coach IA (Google Gemini)
    Analyse de la peau (photo) + bilan de progression (texte).
    La clé API de l'utilisateur reste en localStorage (appareil).
    Dépend des globaux définis dans app.js : $, toast, state,
@@ -199,7 +199,7 @@ const CHAT_SUGGESTS = [
 function chatSystemText() {
   let summary = "";
   try { summary = aiBuildSummary(); } catch {}
-  return `Tu es le Coach GlowUp, un assistant IA chaleureux, motivant et bienveillant, expert en glow-up (physique, mental, lookmaxing) et surtout en ORGANISATION : routines, plannings, objectifs, gestion du temps et des priorités.
+  return `Tu es le Coach Mogup, un assistant IA chaleureux, motivant et bienveillant, expert en glow-up (physique, mental, lookmaxing) et surtout en ORGANISATION : routines, plannings, objectifs, gestion du temps et des priorités.
 Réponds en français, de façon concrète, structurée et concise (listes, étapes, plannings clairs), avec quelques émojis. Propose des actions réalistes et personnalisées.
 Reste encourageant et non-jugeant. Aucun diagnostic médical ; pour un souci de santé, oriente vers un·e professionnel·le.
 Voici les données actuelles de la personne pour personnaliser tes réponses :
@@ -234,7 +234,7 @@ function chatRender(typing) {
   if (!box) return;
   box.innerHTML = "";
   if (!chatHistory.length && !typing) {
-    box.innerHTML = `<div class="chat-empty">👋 Je suis ton Coach GlowUp.<br>Demande-moi un planning, une routine, de l'organisation ou un conseil glow-up — je m'adapte à tes données !</div>`;
+    box.innerHTML = `<div class="chat-empty">👋 Je suis ton Coach Mogup.<br>Demande-moi un planning, une routine, de l'organisation ou un conseil glow-up — je m'adapte à tes données !</div>`;
   } else {
     chatHistory.forEach(m => {
       const d = document.createElement("div");

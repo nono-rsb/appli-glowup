@@ -1,5 +1,5 @@
 /* ============================================================
-   GlowUp — Coach caméra
+   Mogup — Coach caméra
    Détection de pose (MediaPipe Tasks Vision) pour compter
    automatiquement les pompes et les squats + feedback de posture.
    ============================================================ */

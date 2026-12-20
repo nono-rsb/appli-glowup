@@ -3,15 +3,15 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
-  <meta name="theme-color" content="#0e0e12" />
-  <meta name="description" content="GlowUp — routine physique, mentale et lookmaxing pour devenir la meilleure version de toi." />
-  <title>GlowUp — Physique · Mental · Lookmaxing</title>
+  <meta name="theme-color" content="#0a0b11" />
+  <meta name="description" content="Mogup — routine physique, mentale et lookmaxing pour devenir la meilleure version de toi." />
+  <title>Mogup — Physique · Mental · Lookmaxing</title>
   <link rel="manifest" href="manifest.webmanifest" />
   <link rel="icon" type="image/png" sizes="192x192" href="icon-192.png" />
   <link rel="apple-touch-icon" href="apple-touch-icon.png" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
-  <meta name="apple-mobile-web-app-title" content="GlowUp" />
+  <meta name="apple-mobile-web-app-title" content="Mogup" />
   <link rel="stylesheet" href="styles.css" />
 </head>
 <body>
@@ -19,9 +19,27 @@
     <!-- Header -->
     <header class="topbar">
       <div class="brand">
-        <span class="logo">✦</span>
+        <span class="logo" aria-hidden="true">
+          <svg viewBox="0 0 100 100" fill="none" role="img" aria-label="Mogup">
+            <defs>
+              <linearGradient id="mogGrad" x1="8" y1="6" x2="92" y2="94" gradientUnits="userSpaceOnUse">
+                <stop offset="0" stop-color="#2fe0c8"/>
+                <stop offset="0.5" stop-color="#7c5cff"/>
+                <stop offset="1" stop-color="#ff5ca8"/>
+              </linearGradient>
+              <linearGradient id="mogShine" x1="20" y1="10" x2="60" y2="60" gradientUnits="userSpaceOnUse">
+                <stop offset="0" stop-color="#ffffff" stop-opacity="0.28"/>
+                <stop offset="1" stop-color="#ffffff" stop-opacity="0"/>
+              </linearGradient>
+            </defs>
+            <rect x="3" y="3" width="94" height="94" rx="27" fill="url(#mogGrad)"/>
+            <rect x="3" y="3" width="94" height="47" rx="27" fill="url(#mogShine)"/>
+            <polyline points="27,75 27,30 50,57 73,30 73,75" fill="none" stroke="#ffffff" stroke-width="9.5" stroke-linecap="round" stroke-linejoin="round"/>
+            <path d="M80 15 l2.6 7.2 7.2 2.6 -7.2 2.6 -2.6 7.2 -2.6 -7.2 -7.2 -2.6 7.2 -2.6 Z" fill="#ffffff"/>
+          </svg>
+        </span>
         <div>
-          <h1>GlowUp</h1>
+          <h1>Mogup</h1>
           <p class="tagline">Physique · Mental · Lookmaxing</p>
         </div>
       </div>
@@ -397,7 +415,7 @@
   <!-- Chat IA plein écran -->
   <div class="chat-overlay" id="chatOverlay">
     <div class="chat-head">
-      <div class="chat-title"><span class="chat-ava">🤖</span><div><b>Coach GlowUp</b><small>IA organisation & glow-up</small></div></div>
+      <div class="chat-title"><span class="chat-ava">🤖</span><div><b>Coach Mogup</b><small>IA organisation & glow-up</small></div></div>
       <div class="chat-head-actions">
         <button class="ai-link-btn" id="chatClear" title="Nouvelle conversation">effacer</button>
         <button class="icon-btn" id="chatClose" aria-label="Fermer">✕</button>
