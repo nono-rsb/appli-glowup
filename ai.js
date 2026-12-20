@@ -178,3 +178,126 @@ async function aiAnalyzeProgress() {
   const pr = $("#aiAnalyzeProgress"); if (pr) pr.addEventListener("click", aiAnalyzeProgress);
   aiRenderKeyState();
 })();
+
+/* ============================================================
+   CHAT IA — Coach organisation & glow-up
+   ============================================================ */
+
+const CHAT_STORE = "glowup.chat";
+let chatHistory = [];
+try { chatHistory = JSON.parse(localStorage.getItem(CHAT_STORE)) || []; } catch { chatHistory = []; }
+function chatSave() { try { localStorage.setItem(CHAT_STORE, JSON.stringify(chatHistory.slice(-30))); } catch {} }
+
+const CHAT_SUGGESTS = [
+  "Fais-moi un planning glow-up pour la semaine",
+  "Une routine matinale efficace en 20 min",
+  "Comment organiser mes séances de sport ?",
+  "Aide-moi à rester motivé·e",
+  "Par quoi commencer mon lookmaxing ?",
+];
+
+function chatSystemText() {
+  let summary = "";
+  try { summary = aiBuildSummary(); } catch {}
+  return `Tu es le Coach GlowUp, un assistant IA chaleureux, motivant et bienveillant, expert en glow-up (physique, mental, lookmaxing) et surtout en ORGANISATION : routines, plannings, objectifs, gestion du temps et des priorités.
+Réponds en français, de façon concrète, structurée et concise (listes, étapes, plannings clairs), avec quelques émojis. Propose des actions réalistes et personnalisées.
+Reste encourageant et non-jugeant. Aucun diagnostic médical ; pour un souci de santé, oriente vers un·e professionnel·le.
+Voici les données actuelles de la personne pour personnaliser tes réponses :
+${summary || "(pas encore de données)"}`;
+}
+
+async function geminiChatReply() {
+  const key = aiGetKey();
+  if (!key) throw new Error("NO_KEY");
+  const url = `https://generativelanguage.googleapis.com/v1beta/models/${AI_MODEL}:generateContent?key=${encodeURIComponent(key)}`;
+  const contents = chatHistory.slice(-16).map(m => ({ role: m.role, parts: [{ text: m.text }] }));
+  let res;
+  try {
+    res = await fetch(url, {
+      method: "POST", headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ contents, systemInstruction: { parts: [{ text: chatSystemText() }] }, generationConfig: { temperature: 0.85, maxOutputTokens: 800 } }),
+    });
+  } catch { throw new Error("NETWORK"); }
+  if (!res.ok) {
+    let detail = ""; try { const j = await res.json(); detail = (j.error && j.error.message) || ""; } catch {}
+    if (res.status === 400 && /api key/i.test(detail)) throw new Error("BAD_KEY");
+    if (res.status === 429) throw new Error("QUOTA");
+    throw new Error("HTTP " + res.status);
+  }
+  const data = await res.json();
+  const cand = data.candidates && data.candidates[0];
+  return (cand && cand.content && cand.content.parts ? cand.content.parts.map(p => p.text || "").join("").trim() : "") || "(Réponse vide — réessaie.)";
+}
+
+function chatRender(typing) {
+  const box = $("#chatMessages");
+  if (!box) return;
+  box.innerHTML = "";
+  if (!chatHistory.length && !typing) {
+    box.innerHTML = `<div class="chat-empty">👋 Je suis ton Coach GlowUp.<br>Demande-moi un planning, une routine, de l'organisation ou un conseil glow-up — je m'adapte à tes données !</div>`;
+  } else {
+    chatHistory.forEach(m => {
+      const d = document.createElement("div");
+      d.className = "chat-msg " + (m.role === "user" ? "user" : "bot");
+      d.innerHTML = m.role === "user" ? m.text.replace(/</g, "&lt;") : aiFormat(m.text);
+      box.appendChild(d);
+    });
+    if (typing) {
+      const d = document.createElement("div");
+      d.className = "chat-msg bot";
+      d.innerHTML = `<span class="ai-loading"><span class="ai-spinner"></span>…</span>`;
+      box.appendChild(d);
+    }
+  }
+  box.scrollTop = box.scrollHeight;
+}
+
+function chatRenderSuggests() {
+  const box = $("#chatSuggests");
+  if (!box) return;
+  box.innerHTML = "";
+  CHAT_SUGGESTS.forEach(s => {
+    const b = document.createElement("button");
+    b.textContent = s;
+    b.addEventListener("click", () => chatSend(s));
+    box.appendChild(b);
+  });
+}
+
+let chatBusy = false;
+async function chatSend(text) {
+  text = (text || "").trim();
+  if (!text || chatBusy) return;
+  if (!aiGetKey()) {
+    chatHistory.push({ role: "user", text });
+    chatHistory.push({ role: "model", text: "⚠️ Ajoute d'abord ta clé Gemini (gratuite) dans l'onglet Look ✨ pour que je puisse te répondre." });
+    chatSave(); chatRender(false); return;
+  }
+  chatBusy = true;
+  $("#chatSend").disabled = true;
+  chatHistory.push({ role: "user", text });
+  chatSave(); chatRender(true);
+  try {
+    const reply = await geminiChatReply();
+    chatHistory.push({ role: "model", text: reply });
+  } catch (e) {
+    let msg = "❌ Erreur : " + e.message;
+    if (e.message === "BAD_KEY") { msg = "❌ Clé invalide. Reconfigure-la dans l'onglet Look."; aiSetKey(""); aiRenderKeyState(); }
+    else if (e.message === "QUOTA") msg = "⏳ Quota gratuit atteint. Réessaie un peu plus tard.";
+    else if (e.message === "NETWORK") msg = "📡 Pas de connexion ou requête bloquée.";
+    else if (e.message === "NO_KEY") msg = "⚠️ Ajoute ta clé Gemini dans l'onglet Look.";
+    chatHistory.push({ role: "model", text: msg });
+  }
+  chatSave(); chatRender(false);
+  chatBusy = false; $("#chatSend").disabled = false;
+}
+
+(function chatInit() {
+  const openBtn = $("#chatBtn"), overlay = $("#chatOverlay"), closeBtn = $("#chatClose"),
+    form = $("#chatForm"), textEl = $("#chatText"), clearBtn = $("#chatClear");
+  if (openBtn) openBtn.addEventListener("click", () => { overlay.classList.add("open"); chatRender(false); chatRenderSuggests(); setTimeout(() => textEl && textEl.focus(), 100); });
+  if (closeBtn) closeBtn.addEventListener("click", () => overlay.classList.remove("open"));
+  if (clearBtn) clearBtn.addEventListener("click", () => { if (confirm("Effacer la conversation ?")) { chatHistory = []; chatSave(); chatRender(false); } });
+  if (form) form.addEventListener("submit", (e) => { e.preventDefault(); const t = textEl.value; textEl.value = ""; chatSend(t); });
+})();
+

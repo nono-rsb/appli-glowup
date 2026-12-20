@@ -1,5 +1,5 @@
 /* GlowUp — service worker (cache offline) */
-const CACHE = "glowup-v6";
+const CACHE = "glowup-v7";
 const ASSETS = [
   "./",
   "./index.html",

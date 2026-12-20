@@ -26,6 +26,7 @@
         </div>
       </div>
       <div class="topbar-right">
+        <button class="icon-btn" id="chatBtn" title="Coach IA" aria-label="Coach IA">💬</button>
         <button class="icon-btn" id="settingsBtn" title="Rappels & notifications" aria-label="Rappels">🔔</button>
         <div class="streak" id="streakBadge" title="Ta série de jours actifs">
           <span class="flame">🔥</span>
@@ -107,6 +108,13 @@
       <!-- ENTRAÎNEMENT -->
       <section class="view" data-view="training">
         <h2 class="section-title">Entraînement 🏋️</h2>
+
+        <h2 class="section-title no-margin">🗓️ Programme physique athlétique</h2>
+        <p class="hint">Un rythme équilibré sur la semaine pour un physique athlétique : force, esthétique et récup. Tape un jour pour charger ses exercices dans « Séance du jour » ci-dessous.</p>
+        <div id="weekProgram" class="week-program"></div>
+        <div class="program-tips" id="programTips"></div>
+
+        <h2 class="section-title">Séance du jour</h2>
         <div class="seg" id="workoutSeg"></div>
         <div id="workoutDetail" class="workout-detail"></div>
         <button class="btn-primary" id="logWorkoutBtn">Valider ma séance ✓</button>
@@ -168,6 +176,13 @@
       <section class="view" data-view="look">
         <h2 class="section-title">Lookmaxing ✨</h2>
         <p class="hint">Le look-maxing, c'est optimiser ce qui est sous ton contrôle : peau, cheveux, posture, style. Naturel &gt; extrême.</p>
+
+        <h2 class="section-title no-margin">🚀 Bien démarrer — ton parcours</h2>
+        <p class="hint">Suis les 3 phases dans l'ordre. Coche au fur et à mesure : construis des fondations solides avant les détails.</p>
+        <div class="path-progress"><div class="bar"><span id="lookPathBar"></span></div><span id="lookPathPct" class="progress-pct">0%</span></div>
+        <div id="lookPath" class="look-path"></div>
+
+        <h2 class="section-title">Guides par thème</h2>
         <div class="seg" id="lookCats"></div>
         <div id="lookContent" class="look-content"></div>
 
@@ -225,6 +240,7 @@
           <div class="stat"><span class="stat-num" id="pJournal">0</span><span class="stat-lbl">entrées journal</span></div>
           <div class="stat"><span class="stat-num" id="pWorkouts">0</span><span class="stat-lbl">séances totales</span></div>
         </div>
+        <button class="btn-primary" id="shareStatsBtn">📸 Créer ma carte stats à partager</button>
         <h2 class="section-title">Score des 14 derniers jours</h2>
         <div id="scoreChart" class="chart"></div>
         <h2 class="section-title">Humeur récente</h2>
@@ -377,6 +393,23 @@
   </div>
 
   <div id="toast" class="toast"></div>
+
+  <!-- Chat IA plein écran -->
+  <div class="chat-overlay" id="chatOverlay">
+    <div class="chat-head">
+      <div class="chat-title"><span class="chat-ava">🤖</span><div><b>Coach GlowUp</b><small>IA organisation & glow-up</small></div></div>
+      <div class="chat-head-actions">
+        <button class="ai-link-btn" id="chatClear" title="Nouvelle conversation">effacer</button>
+        <button class="icon-btn" id="chatClose" aria-label="Fermer">✕</button>
+      </div>
+    </div>
+    <div class="chat-messages" id="chatMessages"></div>
+    <div class="chat-suggests" id="chatSuggests"></div>
+    <form class="chat-input" id="chatForm">
+      <input type="text" id="chatText" placeholder="Demande-moi un planning, une routine, un conseil…" autocomplete="off" />
+      <button type="submit" id="chatSend" aria-label="Envoyer">➤</button>
+    </form>
+  </div>
 
   <script src="app.js"></script>
   <script src="ai.js"></script>

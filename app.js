@@ -151,6 +151,66 @@ const SMART_REMINDERS = [
   { time: "20:00", label: "🧍 Check posture : épaules en arrière" },
 ];
 
+const LOOK_PATH = [
+  {
+    id: "p1", title: "Phase 1 — Fondations", emoji: "🧱",
+    sub: "La base invisible : 80% du glow-up. Maîtrise ça d'abord.",
+    steps: [
+      ["p1a", "Dormir 7-8h à heure régulière (peau réparée, traits reposés)"],
+      ["p1b", "Boire 1,5-2L d'eau par jour"],
+      ["p1c", "Routine peau simple matin ET soir (nettoyer → hydrater)"],
+      ["p1d", "SPF 30+ tous les matins, même en hiver"],
+      ["p1e", "Arrêter de toucher/gratter son visage"],
+      ["p1f", "Corriger sa posture : épaules en arrière, menton parallèle au sol"],
+      ["p1g", "Bouger tous les jours (marche, sport, étirements)"],
+    ],
+  },
+  {
+    id: "p2", title: "Phase 2 — Soin & grooming", emoji: "✂️",
+    sub: "Les détails nets qui changent tout.",
+    steps: [
+      ["p2a", "Trouver une coupe adaptée à ta forme de visage"],
+      ["p2b", "Sourcils nets (sans excès)"],
+      ["p2c", "Barbe/rasage propre + hydratation après"],
+      ["p2d", "Dents : brossage 2×/jour + fil dentaire"],
+      ["p2e", "Ongles propres et coupés"],
+      ["p2f", "Hydrater lèvres et mains"],
+      ["p2g", "Ajouter un sérum ciblé si besoin (vitamine C, acide salicylique…)"],
+    ],
+  },
+  {
+    id: "p3", title: "Phase 3 — Style & allure", emoji: "👑",
+    sub: "Mettre en valeur ce que tu as construit.",
+    steps: [
+      ["p3a", "Vêtements bien ajustés (ni trop serrés ni trop larges)"],
+      ["p3b", "Se composer une palette de couleurs qui se combinent"],
+      ["p3c", "1 paire de chaussures propres et polyvalentes"],
+      ["p3d", "Un parfum signature léger"],
+      ["p3e", "Travailler le langage corporel : calme, contact visuel, sourire"],
+      ["p3f", "Soigner sa silhouette (sport régulier + alimentation)"],
+    ],
+  },
+];
+
+const WEEK_PROGRAM = [
+  { d: "Lun", focus: "Haut du corps — Poussée", ex: "Pecs, épaules, triceps", w: "Haut du corps" },
+  { d: "Mar", focus: "Bas du corps", ex: "Quadris, fessiers, mollets", w: "Bas du corps" },
+  { d: "Mer", focus: "Mobilité / repos actif", ex: "Étirements, marche", w: "Mobilité / Stretch" },
+  { d: "Jeu", focus: "Haut du corps — Tirage", ex: "Dos, biceps, posture", w: "Haut du corps" },
+  { d: "Ven", focus: "Full body + gainage", ex: "Corps entier, core", w: "Full body" },
+  { d: "Sam", focus: "Cardio / HIIT", ex: "Brûle-graisses, abdos visibles", w: "Cardio / HIIT" },
+  { d: "Dim", focus: "Repos complet", ex: "Récupération, sommeil", w: null },
+];
+
+const PROGRAM_TIPS = [
+  "Progression : ajoute 1-2 reps ou une série dès que c'est trop facile.",
+  "Protéines à chaque repas (~1,6 g/kg/jour) pour construire du muscle.",
+  "Sommeil 7-9h : c'est là que le muscle se répare et que tu grandis.",
+  "Abdos visibles = cuisine : léger déficit calorique + constance.",
+  "Échauffe-toi 5 min avant, étire-toi après. Qualité > quantité.",
+  "Repos : 48h avant de retravailler le même groupe musculaire.",
+];
+
 /* ---------- État ---------- */
 
 function freshDay() {
@@ -174,6 +234,7 @@ function loadState() {
   s.measures = s.measures || [];
   s.records = s.records || { squat: 0, pushup: 0 };
   s.badgesSeen = s.badgesSeen || [];
+  s.lookPath = s.lookPath || {};
   if (!s.careTasks) s.careTasks = [
     { id: "c1", emoji: "💇", name: "Coupe de cheveux", every: 28, last: null },
     { id: "c2", emoji: "🧖", name: "Gommage visage", every: 7, last: null },
@@ -391,7 +452,34 @@ $("#confirmHabit").addEventListener("click", () => {
 /* ---------- Rendu : Entraînement ---------- */
 
 let currentWorkout = Object.keys(WORKOUTS)[0];
+
+function renderWeekProgram() {
+  const el = $("#weekProgram");
+  if (!el) return;
+  const todayIdx = (new Date().getDay() + 6) % 7; // Lun=0
+  el.innerHTML = "";
+  WEEK_PROGRAM.forEach((d, i) => {
+    const rest = !d.w;
+    const row = document.createElement("div");
+    row.className = "wp-day" + (i === todayIdx ? " today" : "") + (rest ? " rest" : "");
+    row.innerHTML = `<span class="wp-badge">${d.d}${i === todayIdx ? " •" : ""}</span>
+      <div class="wp-info"><div class="wp-focus">${d.focus}</div><div class="wp-ex">${d.ex}</div></div>
+      ${rest ? "" : `<span class="wp-go">›</span>`}`;
+    if (!rest) row.addEventListener("click", () => {
+      currentWorkout = d.w;
+      renderTraining();
+      const seg = $("#workoutSeg");
+      if (seg) seg.scrollIntoView({ behavior: "smooth", block: "center" });
+      toast("Séance « " + d.w + " » chargée 💪");
+    });
+    el.appendChild(row);
+  });
+  const tips = $("#programTips");
+  if (tips) tips.innerHTML = `<h4>💡 Principes pour un physique athlétique</h4><ul>${PROGRAM_TIPS.map(t => `<li>${t}</li>`).join("")}</ul>`;
+}
+
 function renderTraining() {
+  renderWeekProgram();
   const seg = $("#workoutSeg");
   seg.innerHTML = "";
   Object.keys(WORKOUTS).forEach(name => {
@@ -545,6 +633,45 @@ function renderLook() {
   if (typeof renderCare === "function") renderCare();
   if (typeof renderSkinPhotos === "function") renderSkinPhotos();
   if (typeof renderSmartReminders === "function") renderSmartReminders();
+  if (typeof renderLookPath === "function") renderLookPath();
+}
+
+/* ---------- Parcours lookmaxing ---------- */
+
+function renderLookPath() {
+  const container = $("#lookPath");
+  if (!container) return;
+  container.innerHTML = "";
+  let totalSteps = 0, totalDone = 0;
+  let prevPhaseComplete = true;
+  LOOK_PATH.forEach(phase => {
+    const doneCount = phase.steps.filter(([id]) => state.lookPath[id]).length;
+    totalSteps += phase.steps.length; totalDone += doneCount;
+    const locked = !prevPhaseComplete;
+    const el = document.createElement("div");
+    el.className = "path-phase" + (locked ? " locked" : "");
+    el.innerHTML = `<h4>${phase.emoji} ${phase.title} <span style="margin-left:auto;font-size:11px;color:var(--txt-dim)">${doneCount}/${phase.steps.length}</span></h4>
+      <div class="ph-sub">${phase.sub}</div>` +
+      phase.steps.map(([id, txt]) => {
+        const done = !!state.lookPath[id];
+        return `<div class="path-step${done ? " done" : ""}" data-step="${id}"><span class="ps-box">✓</span><span class="ps-txt">${txt}</span></div>`;
+      }).join("") +
+      (locked ? `<div class="ph-lock">🔒 Termine la phase précédente pour des fondations solides (tu peux quand même cocher).</div>` : "");
+    el.querySelectorAll(".path-step").forEach(step => {
+      step.addEventListener("click", () => {
+        const id = step.dataset.step;
+        state.lookPath[id] = !state.lookPath[id];
+        saveState(); renderLookPath();
+        if (state.lookPath[id]) toast("Étape validée ✨");
+      });
+    });
+    container.appendChild(el);
+    prevPhaseComplete = doneCount === phase.steps.length;
+  });
+  const pct = totalSteps ? Math.round((totalDone / totalSteps) * 100) : 0;
+  const bar = $("#lookPathBar"), lbl = $("#lookPathPct");
+  if (bar) bar.style.width = pct + "%";
+  if (lbl) lbl.textContent = pct + "%";
 }
 
 /* ---------- Rendu : Progrès ---------- */
@@ -1243,6 +1370,74 @@ $("#importInput").addEventListener("change", (e) => {
   reader.readAsText(file);
   e.target.value = "";
 });
+
+/* ============================================================
+   CARTE STATS PARTAGEABLE (image)
+   ============================================================ */
+
+function shareStatsCard() {
+  const W = 1080, H = 1080;
+  const c = document.createElement("canvas");
+  c.width = W; c.height = H;
+  const x = c.getContext("2d");
+  // Fond dégradé
+  const g = x.createLinearGradient(0, 0, W, H);
+  g.addColorStop(0, "#a877ff"); g.addColorStop(1, "#ff9ec7");
+  x.fillStyle = g; x.fillRect(0, 0, W, H);
+  // Carte intérieure sombre
+  const pad = 70, r = 48;
+  const rr = (X, Y, w, h, rad) => { x.beginPath(); x.moveTo(X + rad, Y); x.arcTo(X + w, Y, X + w, Y + h, rad); x.arcTo(X + w, Y + h, X, Y + h, rad); x.arcTo(X, Y + h, X, Y, rad); x.arcTo(X, Y, X + w, Y, rad); x.closePath(); };
+  x.fillStyle = "rgba(14,14,18,0.92)";
+  rr(pad, pad, W - 2 * pad, H - 2 * pad, r); x.fill();
+
+  x.textAlign = "center"; x.fillStyle = "#ffffff";
+  x.font = "900 76px -apple-system, Segoe UI, Roboto, sans-serif";
+  x.fillText("✦ GlowUp", W / 2, 230);
+  x.fillStyle = "#a0a0b2"; x.font = "500 34px -apple-system, Segoe UI, Roboto, sans-serif";
+  x.fillText("Mon bilan — " + new Date().toLocaleDateString("fr-FR", { day: "numeric", month: "long", year: "numeric" }), W / 2, 290);
+
+  const streak = computeStreak();
+  const workouts = Object.values(state.days).filter(d => d.workout).length;
+  const tiles = [
+    ["🔥 " + streak, "jours de série"],
+    [dayScore(todayKey()) + "%", "score du jour"],
+    ["" + sumCoach("pushup"), "pompes cumulées"],
+    ["" + sumCoach("squat"), "squats cumulés"],
+    ["" + workouts, "séances totales"],
+    ["🏆 " + (state.bestStreak || 0), "meilleure série"],
+  ];
+  const cols = 2, tw = 400, th = 168, gap = 34;
+  const startX = (W - (cols * tw + gap)) / 2, startY = 360;
+  tiles.forEach((t, i) => {
+    const cx = startX + (i % cols) * (tw + gap);
+    const cy = startY + Math.floor(i / cols) * (th + gap);
+    x.fillStyle = "rgba(255,255,255,0.06)"; rr(cx, cy, tw, th, 28); x.fill();
+    const tg = x.createLinearGradient(cx, cy, cx + tw, cy);
+    tg.addColorStop(0, "#b98cff"); tg.addColorStop(1, "#ff9ec7");
+    x.fillStyle = tg; x.textAlign = "center";
+    x.font = "900 72px -apple-system, Segoe UI, Roboto, sans-serif";
+    x.fillText(t[0], cx + tw / 2, cy + 92);
+    x.fillStyle = "#a0a0b2"; x.font = "500 30px -apple-system, Segoe UI, Roboto, sans-serif";
+    x.fillText(t[1], cx + tw / 2, cy + 142);
+  });
+  x.fillStyle = "#6b6b80"; x.font = "500 28px -apple-system, Segoe UI, Roboto, sans-serif";
+  x.fillText("nono-rsb.github.io/appli-glowup", W / 2, H - 80);
+
+  c.toBlob(async (blob) => {
+    if (!blob) { toast("Génération impossible"); return; }
+    const file = new File([blob], "glowup-stats.png", { type: "image/png" });
+    if (navigator.canShare && navigator.canShare({ files: [file] })) {
+      try { await navigator.share({ files: [file], title: "Mon GlowUp ✨" }); return; } catch { /* annulé → fallback */ }
+    }
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = url; a.download = "glowup-stats-" + todayKey() + ".png";
+    document.body.appendChild(a); a.click(); a.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 1500);
+    toast("Carte stats enregistrée 📸");
+  }, "image/png");
+}
+$("#shareStatsBtn").addEventListener("click", shareStatsCard);
 
 /* ---------- Init ---------- */
 renderTimerUI();
