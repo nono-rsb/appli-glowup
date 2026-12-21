@@ -74,7 +74,7 @@ function aiShowError(el, err) {
 
 /* ---------- Analyse glow-up (photo visage → score /10 + carte image) ---------- */
 const GLOW_PROMPT =
-`Tu es un coach glow-up chaleureux et bienveillant, en français. On te montre une photo du visage de la personne — c'est elle-même qui se note pour progresser.
+`Tu es un coach glow-up chaleureux et bienveillant, en français. On te montre une ou plusieurs photos du visage de la même personne (différents angles : face, profil, 3/4) — c'est elle-même qui se note pour progresser. Tiens compte de TOUTES les photos pour une évaluation d'ensemble.
 Donne une évaluation ENCOURAGEANTE orientée SOIN et POTENTIEL d'amélioration (jamais un jugement de beauté).
 Réponds UNIQUEMENT en JSON valide, sans texte autour, avec exactement ce schéma :
 {
@@ -91,8 +91,9 @@ Réponds UNIQUEMENT en JSON valide, sans texte autour, avec exactement ce schém
 }
 Règles : toutes les notes sont sur 10 (une décimale possible), bienveillantes et plutôt généreuses ; note le soin et le potentiel, pas la beauté ; reste positif et non-jugeant ; aucun diagnostic médical ; pas d'émojis dans le JSON ; "resume" = une phrase motivante de 15 mots maximum ; français.`;
 
-let glowPhoto = null;        // { mime, b64, dataUrl }
+let glowPhotos = [];         // [{ mime, b64, dataUrl }] (jusqu'à 4)
 let glowLastAnalysis = null; // dernier objet d'analyse (pour la carte image)
+const GLOW_MAX = 4;
 
 function glowEsc(s) { return String(s == null ? "" : s).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;"); }
 function glowClamp(n) { n = parseFloat(n); if (isNaN(n)) n = 0; return Math.max(0, Math.min(10, n)); }
@@ -121,20 +122,48 @@ function glowLoadFile(file) {
   });
 }
 
-async function glowPick(file) {
-  if (!file) return;
-  try {
-    const dataUrl = await glowLoadFile(file);
-    const m = /^data:(image\/[\w+.-]+);base64,(.+)$/.exec(dataUrl);
-    if (!m) throw new Error("IMG");
-    glowPhoto = { mime: m[1], b64: m[2], dataUrl };
-    const prev = $("#glowPreview"), img = $("#glowPreviewImg");
-    img.src = dataUrl; prev.hidden = false;
-    $("#glowAnalyzeBtn").disabled = false;
-    $("#glowResult").className = "ai-result"; $("#glowResult").innerHTML = "";
-    $("#glowSaveBtn").hidden = true;
-    glowLastAnalysis = null;
-  } catch (e) { toast("Image illisible, essaie-en une autre"); }
+function glowResetResult() {
+  $("#glowResult").className = "ai-result"; $("#glowResult").innerHTML = "";
+  $("#glowSaveBtn").hidden = true; glowLastAnalysis = null;
+}
+
+function glowRenderThumbs() {
+  const box = $("#glowThumbs");
+  if (box) box.innerHTML = glowPhotos.map((p, i) =>
+    `<div class="glow-thumb"><img src="${p.dataUrl}" alt="Photo ${i + 1}"><button class="glow-thumb-rm" data-glow-rm="${i}" aria-label="Retirer la photo ${i + 1}">✕</button></div>`
+  ).join("");
+  const ana = $("#glowAnalyzeBtn"); if (ana) ana.disabled = glowPhotos.length === 0;
+  const pick = $("#glowPickBtn");
+  if (pick) {
+    pick.textContent = glowPhotos.length ? `📷 Ajouter (${glowPhotos.length}/${GLOW_MAX})` : "📷 Ajouter des photos";
+    pick.disabled = glowPhotos.length >= GLOW_MAX;
+  }
+}
+
+async function glowAddFiles(files) {
+  const list = Array.from(files || []);
+  if (!list.length) return;
+  let added = 0, failed = 0, full = false;
+  for (const file of list) {
+    if (glowPhotos.length >= GLOW_MAX) { full = true; break; }
+    try {
+      const dataUrl = await glowLoadFile(file);
+      const m = /^data:(image\/[\w+.-]+);base64,(.+)$/.exec(dataUrl);
+      if (!m) throw new Error("IMG");
+      glowPhotos.push({ mime: m[1], b64: m[2], dataUrl });
+      added++;
+    } catch { failed++; }
+  }
+  if (failed) toast(added ? "Certaines images ont été ignorées" : "Image illisible, essaie-en une autre");
+  else if (full) toast("Maximum " + GLOW_MAX + " photos");
+  glowResetResult();
+  glowRenderThumbs();
+}
+
+function glowRemove(i) {
+  glowPhotos.splice(i, 1);
+  glowResetResult();
+  glowRenderThumbs();
 }
 
 function glowParse(txt) {
@@ -167,15 +196,15 @@ function glowRenderResult(data) {
 async function glowAnalyze() {
   const el = $("#glowResult");
   if (!aiGetKey()) { aiShowError(el, new Error("NO_KEY")); return; }
-  if (!glowPhoto) { el.className = "ai-result filled"; el.textContent = "📷 Choisis d'abord une photo."; return; }
+  if (!glowPhotos.length) { el.className = "ai-result filled"; el.textContent = "📷 Ajoute d'abord au moins une photo."; return; }
   const btn = $("#glowAnalyzeBtn"); btn.disabled = true;
   $("#glowSaveBtn").hidden = true;
   aiShowLoading(el);
   try {
-    const txt = await geminiGenerate(
-      [{ text: GLOW_PROMPT }, { inline_data: { mime_type: glowPhoto.mime, data: glowPhoto.b64 } }],
-      { temperature: 0.4, maxOutputTokens: 700, response_mime_type: "application/json" }
+    const parts = [{ text: GLOW_PROMPT }].concat(
+      glowPhotos.map(p => ({ inline_data: { mime_type: p.mime, data: p.b64 } }))
     );
+    const txt = await geminiGenerate(parts, { temperature: 0.4, maxOutputTokens: 700, response_mime_type: "application/json" });
     let data; try { data = glowParse(txt); } catch { data = null; }
     if (!data || typeof data.global === "undefined") { aiShowResult(el, txt); }
     else { glowLastAnalysis = data; glowRenderResult(data); $("#glowSaveBtn").hidden = false; }
@@ -190,7 +219,7 @@ function glowLoadImg(src) {
 function glowRoundRect(x, X, Y, w, h, r) { x.beginPath(); x.moveTo(X + r, Y); x.arcTo(X + w, Y, X + w, Y + h, r); x.arcTo(X + w, Y + h, X, Y + h, r); x.arcTo(X, Y + h, X, Y, r); x.arcTo(X, Y, X + w, Y, r); x.closePath(); }
 
 async function glowSaveCard() {
-  if (!glowLastAnalysis || !glowPhoto) { toast("Analyse d'abord une photo"); return; }
+  if (!glowLastAnalysis || !glowPhotos.length) { toast("Analyse d'abord une photo"); return; }
   const data = glowLastAnalysis;
   const W = 1080, H = 1500;
   const c = document.createElement("canvas"); c.width = W; c.height = H;
@@ -214,7 +243,7 @@ async function glowSaveCard() {
   // Photo (carré arrondi, cover)
   const ps = 520, px = (W - ps) / 2, py = 236;
   try {
-    const img = await glowLoadImg(glowPhoto.dataUrl);
+    const img = await glowLoadImg(glowPhotos[0].dataUrl);
     const iw = img.naturalWidth, ih = img.naturalHeight, s = Math.max(ps / iw, ps / ih);
     const dw = iw * s, dh = ih * s, dx = px + (ps - dw) / 2, dy = py + (ps - dh) / 2;
     x.save(); glowRoundRect(x, px, py, ps, ps, 36); x.clip();
@@ -348,7 +377,12 @@ async function aiAnalyzeProgress() {
   // Analyse glow-up (import photo + score + carte image)
   const gPick = $("#glowPickBtn"), gInput = $("#glowPhotoInput");
   if (gPick && gInput) gPick.addEventListener("click", () => gInput.click());
-  if (gInput) gInput.addEventListener("change", e => { glowPick(e.target.files[0]); e.target.value = ""; });
+  if (gInput) gInput.addEventListener("change", e => { glowAddFiles(e.target.files); e.target.value = ""; });
+  const gThumbs = $("#glowThumbs");
+  if (gThumbs) gThumbs.addEventListener("click", e => {
+    const b = e.target.closest("[data-glow-rm]");
+    if (b) glowRemove(parseInt(b.getAttribute("data-glow-rm"), 10));
+  });
   const gAna = $("#glowAnalyzeBtn"); if (gAna) gAna.addEventListener("click", glowAnalyze);
   const gSave = $("#glowSaveBtn"); if (gSave) gSave.addEventListener("click", glowSaveCard);
   aiRenderKeyState();

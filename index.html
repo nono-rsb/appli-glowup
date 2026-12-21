@@ -219,13 +219,14 @@
 
         <h2 class="section-title">Analyse glow-up IA 🤖✨</h2>
         <div class="ai-panel">
-          <p class="hint">Importe (ou prends) une photo de ton visage : l'IA te donne un <b>score sur 10</b>, tes points forts et des conseils. Clé gratuite à activer dans <b>Paramètres ⚙️</b>. Analyse bienveillante, jamais un jugement, non médicale.</p>
-          <input type="file" id="glowPhotoInput" accept="image/*" hidden />
+          <p class="hint">Importe (ou prends) une ou plusieurs photos de ton visage : l'IA te donne un <b>score sur 10</b>, tes points forts et des conseils. Clé gratuite à activer dans <b>Paramètres ⚙️</b>. Analyse bienveillante, jamais un jugement, non médicale.</p>
+          <input type="file" id="glowPhotoInput" accept="image/*" multiple hidden />
           <div class="glow-pick-row">
-            <button class="btn-ghost" id="glowPickBtn">📷 Choisir une photo</button>
+            <button class="btn-ghost" id="glowPickBtn">📷 Ajouter des photos</button>
             <button class="btn-primary" id="glowAnalyzeBtn" disabled>✨ Analyser</button>
           </div>
-          <div id="glowPreview" class="glow-preview" hidden><img id="glowPreviewImg" alt="Photo à analyser" /></div>
+          <p class="hint">Astuce : ajoute plusieurs photos (face, profil, 3/4) pour que l'IA voie bien toute ta tête. Jusqu'à 4.</p>
+          <div id="glowThumbs" class="glow-thumbs"></div>
           <div id="glowResult" class="ai-result"></div>
           <button class="btn-ghost" id="glowSaveBtn" hidden>💾 Enregistrer le résultat en image</button>
           <p class="ai-disclaimer">💜 Conseils bien-être bienveillants — ce n'est pas un avis médical, et tu es déjà bien comme tu es.</p>
