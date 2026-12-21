@@ -285,6 +285,47 @@
         <div id="photoGallery" class="photo-gallery"></div>
       </section>
 
+      <!-- COACH — Smart Glow Up -->
+      <section class="view" data-view="coach">
+        <h2 class="section-title">Smart Glow Up 🤖</h2>
+        <p class="hint">Ton coach IA analyse ta semaine et adapte ton programme — en douceur, sans jamais te surcharger. (Clé Gemini gratuite dans Paramètres ⚙️.)</p>
+
+        <div id="coachBanner" class="coach-banner" hidden></div>
+
+        <h2 class="section-title">🎯 Mon profil coach</h2>
+        <div class="card">
+          <p class="hint">Plus tu en dis, plus ton coach s'adapte à toi. Ces infos restent sur ton appareil.</p>
+          <label class="jlabel">Mon objectif principal</label>
+          <input type="text" id="cpObjectif" maxlength="120" placeholder="Ex : physique athlétique + peau nette" />
+          <label class="jlabel">Temps dispo par jour</label>
+          <div class="coach-seg2" id="cpTemps"></div>
+          <label class="jlabel">Ce que j'aime / ce que j'évite (facultatif)</label>
+          <textarea id="cpPrefs" rows="2" placeholder="Ex : j'aime courir, pas fan des pompes, peu de temps le matin…"></textarea>
+          <button class="btn-primary" id="cpSave">Enregistrer mon profil</button>
+          <p class="saved-hint" id="cpSaved"></p>
+        </div>
+
+        <h2 class="section-title">🗓️ Bilan de la semaine</h2>
+        <div class="card">
+          <p class="hint">Ton ressenti (difficultés, ce qui t'a plu, ton avis sur le programme) — facultatif mais utile :</p>
+          <textarea id="coachFeedback" rows="3" placeholder="Ex : semaine chargée, j'ai zappé le sport, mais la skincare ça allait…"></textarea>
+          <button class="btn-primary" id="coachReviewBtn">✨ Faire mon bilan &amp; adapter mon programme</button>
+          <div id="coachReviewResult" class="ai-result"></div>
+          <p class="ai-disclaimer">💜 Le coach n'augmente jamais excessivement ta charge et ne modifie rien sans ta validation.</p>
+        </div>
+
+        <h2 class="section-title">📊 Tableau de progression</h2>
+        <div id="coachDashboard"></div>
+
+        <h2 class="section-title">💡 Mes inspirations gardées</h2>
+        <div id="coachInspirations"></div>
+
+        <h2 class="section-title">🕑 Historique des bilans</h2>
+        <div id="coachHistory"></div>
+
+        <button class="btn-ghost" id="coachAskBtn" style="width:100%;margin-top:14px">💬 Poser une question à mon coach</button>
+      </section>
+
     </main>
 
     <!-- Bottom nav -->
@@ -296,6 +337,7 @@
       <button class="tab" data-tab="mental"><span>🧠</span>Mental</button>
       <button class="tab" data-tab="look"><span>✨</span>Look</button>
       <button class="tab" data-tab="progres"><span>📈</span>Progrès</button>
+      <button class="tab" data-tab="coach"><span>🤖</span>Coach</button>
     </nav>
   </div>
 

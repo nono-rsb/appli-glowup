@@ -235,6 +235,9 @@ function loadState() {
   s.records = s.records || { squat: 0, pushup: 0 };
   s.badgesSeen = s.badgesSeen || [];
   s.lookPath = s.lookPath || {};
+  s.coachProfile = s.coachProfile || { objectif: "", tempsParJour: "", prefs: "" };
+  s.coachReviews = s.coachReviews || [];
+  s.coachInspirations = s.coachInspirations || [];
   if (!s.careTasks) s.careTasks = [
     { id: "c1", emoji: "💇", name: "Coupe de cheveux", every: 28, last: null },
     { id: "c2", emoji: "🧖", name: "Gommage visage", every: 7, last: null },
@@ -720,6 +723,196 @@ $("#resetBtn").addEventListener("click", () => {
 
 /* ---------- Rendu global ---------- */
 
+/* ============================================================
+   SMART GLOW UP — coach évolutif (profil, bilan, dashboard)
+   ============================================================ */
+
+function htmlEsc(s) { return String(s == null ? "" : s).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;"); }
+
+function isoWeekKey(dt) {
+  const d = new Date(Date.UTC(dt.getFullYear(), dt.getMonth(), dt.getDate()));
+  const dayN = (d.getUTCDay() + 6) % 7;
+  d.setUTCDate(d.getUTCDate() - dayN + 3);
+  const firstThu = new Date(Date.UTC(d.getUTCFullYear(), 0, 4));
+  const week = 1 + Math.round(((d - firstThu) / 864e5 - 3 + ((firstThu.getUTCDay() + 6) % 7)) / 7);
+  return d.getUTCFullYear() + "-S" + String(week).padStart(2, "0");
+}
+function currentWeekKey() { return isoWeekKey(new Date()); }
+function weekDates() {
+  const now = new Date(), dayN = (now.getDay() + 6) % 7;
+  const mon = new Date(now); mon.setDate(now.getDate() - dayN);
+  const arr = [];
+  for (let i = 0; i < 7; i++) { const d = new Date(mon); d.setDate(mon.getDate() + i); arr.push(d.toISOString().slice(0, 10)); }
+  return arr;
+}
+
+function coachWeekStats() {
+  const dates = weekDates(), today = todayKey();
+  const past = dates.filter(k => k <= today);
+  const habits = state.habitDefs.map(h => ({
+    id: h.id, emoji: h.emoji, name: h.name,
+    done: past.filter(k => state.days[k] && state.days[k].habits && state.days[k].habits[h.id]).length,
+    total: past.length,
+  }));
+  const workouts = past.filter(k => state.days[k] && state.days[k].workout).length;
+  const moods = past.map(k => state.days[k] && state.days[k].mood).filter(Boolean);
+  const avgMood = moods.length ? moods.reduce((a, b) => a + b, 0) / moods.length : null;
+  const scores = past.map(k => dayScore(k));
+  const avgScore = scores.length ? Math.round(scores.reduce((a, b) => a + b, 0) / scores.length) : 0;
+  const possible = habits.reduce((a, h) => a + h.total, 0);
+  const doneH = habits.reduce((a, h) => a + h.done, 0);
+  const regularity = possible ? Math.round(doneH / possible * 100) : 0;
+  return { dates, past, habits, workouts, avgMood, avgScore, regularity, weekKey: currentWeekKey() };
+}
+
+/* Texte détaillé envoyé à l'IA pour le bilan */
+function coachBuildWeekText() {
+  const st = coachWeekStats(), p = state.coachProfile || {}, L = [];
+  L.push(`Semaine ${st.weekKey}, ${st.past.length} jour(s) écoulé(s).`);
+  if (p.objectif) L.push(`Objectif principal : ${p.objectif}.`);
+  if (p.tempsParJour) L.push(`Temps disponible par jour : ${p.tempsParJour}.`);
+  if (p.prefs) L.push(`Préférences / contraintes : ${p.prefs}.`);
+  L.push(`Régularité des habitudes : ${st.regularity}%. Score moyen du jour : ${st.avgScore}%. Séances de sport : ${st.workouts}.`);
+  if (st.avgMood != null) L.push(`Humeur moyenne : ${st.avgMood.toFixed(1)}/5.`);
+  st.habits.forEach(h => L.push(`Habitude "${h.name}" : ${h.done}/${h.total} jours faits.`));
+  const oub = st.habits.filter(h => h.total && h.done / h.total < 0.4).map(h => h.name);
+  if (oub.length) L.push(`Souvent oubliées : ${oub.join(", ")}.`);
+  const prev = (state.coachReviews || [])[0];
+  if (prev && prev.data && prev.data.prochaines_etapes) L.push(`Étapes recommandées la semaine passée : ${(prev.data.prochaines_etapes || []).join("; ")}.`);
+  return L.join("\n");
+}
+
+/* Appliquer un ajustement proposé (appelé depuis ai.js) */
+function coachApplyAjustement(aj, btn) {
+  if (!aj) return;
+  if (aj.type === "add_habit" && aj.titre) {
+    if (state.habitDefs.some(h => h.name.toLowerCase() === String(aj.titre).toLowerCase())) toast("Déjà dans tes habitudes");
+    else { state.habitDefs.push({ id: "h" + Date.now() + Math.floor(Math.random() * 99), emoji: aj.emoji || "✨", name: aj.titre }); saveState(); renderHabits(); toast("Habitude ajoutée ✨"); }
+  } else if (aj.type === "remove_habit" && aj.titre) {
+    const before = state.habitDefs.length;
+    state.habitDefs = state.habitDefs.filter(h => h.name.toLowerCase() !== String(aj.titre).toLowerCase());
+    saveState(); renderHabits();
+    toast(before > state.habitDefs.length ? "Habitude retirée" : "Idée gardée 💡");
+    if (before === state.habitDefs.length) coachKeepInspiration(aj);
+  } else {
+    coachKeepInspiration(aj); toast("Idée gardée 💡");
+  }
+  if (btn) { const card = btn.closest(".aj-card"); if (card) card.classList.add("aj-done"); }
+}
+function coachKeepInspiration(aj) {
+  state.coachInspirations = state.coachInspirations || [];
+  state.coachInspirations.unshift({ id: "i" + Date.now(), titre: aj.titre || "Idée", detail: aj.detail || aj.pourquoi || "", date: new Date().toISOString() });
+  state.coachInspirations = state.coachInspirations.slice(0, 30);
+  saveState(); renderCoachInspirations();
+}
+
+function saveCoachProfile() {
+  state.coachProfile = state.coachProfile || {};
+  state.coachProfile.objectif = ($("#cpObjectif").value || "").trim();
+  state.coachProfile.prefs = ($("#cpPrefs").value || "").trim();
+  saveState();
+  $("#cpSaved").textContent = "Profil enregistré ✓ ton coach s'adapte à toi 💜";
+  setTimeout(() => { const e = $("#cpSaved"); if (e) e.textContent = ""; }, 2500);
+}
+
+function renderCoach() {
+  const p = state.coachProfile || {};
+  const obj = $("#cpObjectif"); if (obj && document.activeElement !== obj) obj.value = p.objectif || "";
+  const pr = $("#cpPrefs"); if (pr && document.activeElement !== pr) pr.value = p.prefs || "";
+  const tbox = $("#cpTemps");
+  if (tbox) tbox.innerHTML = ["10 min", "20 min", "30 min", "45 min +"].map(o => `<button class="${p.tempsParJour === o ? "active" : ""}" data-temps="${o}">${o}</button>`).join("");
+  renderCoachBanner();
+  renderCoachDashboard();
+  renderCoachInspirations();
+  renderCoachHistory();
+}
+
+function renderCoachBanner() {
+  const b = $("#coachBanner"); if (!b) return;
+  const done = (state.coachReviews || []).some(r => r.week === currentWeekKey());
+  const dow = (new Date().getDay() + 6) % 7;
+  if (!done && dow >= 4) {
+    b.hidden = false;
+    b.innerHTML = `<span>🗓️ <b>Ton bilan de la semaine</b> t'attend — fais le point et adapte ton programme.</span><button class="btn-primary" id="coachBannerBtn">Faire mon bilan</button>`;
+  } else { b.hidden = true; b.innerHTML = ""; }
+}
+
+function renderCoachDashboard() {
+  const box = $("#coachDashboard"); if (!box) return;
+  const st = coachWeekStats(), today = todayKey(), lbls = ["L", "M", "M", "J", "V", "S", "D"];
+  let grid = `<div class="cd-grid"><div class="cd-row cd-head"><span class="cd-name"></span>${st.dates.map((d, i) => `<span class="cd-cell lbl${d === today ? " today" : ""}">${lbls[i]}</span>`).join("")}</div>`;
+  st.habits.forEach(h => {
+    grid += `<div class="cd-row"><span class="cd-name">${h.emoji} ${htmlEsc(h.name)}</span>` + st.dates.map(d => {
+      const done = state.days[d] && state.days[d].habits && state.days[d].habits[h.id];
+      const future = d > today;
+      return `<span class="cd-cell ${future ? "future" : (done ? "on" : "off")}">${done ? "✓" : ""}</span>`;
+    }).join("") + `</div>`;
+  });
+  grid += `</div>`;
+  const obj = (state.coachProfile && state.coachProfile.objectif) || "";
+  box.innerHTML = `<div class="card">
+      <div class="cd-stats">
+        <div class="cd-stat"><b>${st.regularity}%</b><small>régularité (7j)</small></div>
+        <div class="cd-stat"><b>${st.workouts}</b><small>séances</small></div>
+        <div class="cd-stat"><b>${st.avgScore}%</b><small>score moyen</small></div>
+        <div class="cd-stat"><b>${st.avgMood != null ? st.avgMood.toFixed(1) + "/5" : "—"}</b><small>humeur</small></div>
+      </div>
+      <div class="cd-bar"><span style="width:${st.regularity}%"></span></div>
+      ${obj ? `<p class="cd-obj">🎯 Objectif : <b>${htmlEsc(obj)}</b></p>` : `<p class="hint">Renseigne ton objectif dans ton profil coach ci-dessus.</p>`}
+      ${st.habits.length ? grid : `<p class="hint">Ajoute des habitudes (onglet Habitudes) pour voir ta régularité.</p>`}
+    </div>`;
+}
+
+function renderCoachInspirations() {
+  const box = $("#coachInspirations"); if (!box) return;
+  const arr = state.coachInspirations || [];
+  box.innerHTML = arr.length
+    ? arr.map(it => `<div class="insp-card"><div><b>${htmlEsc(it.titre)}</b>${it.detail ? `<p>${htmlEsc(it.detail)}</p>` : ""}</div><button class="habit-del" data-insp-del="${it.id}" title="Retirer">✕</button></div>`).join("")
+    : `<p class="hint">Les idées que tu gardes depuis tes bilans apparaîtront ici.</p>`;
+}
+
+function renderCoachHistory() {
+  const box = $("#coachHistory"); if (!box) return;
+  const arr = state.coachReviews || [];
+  if (!arr.length) { box.innerHTML = `<p class="hint">Tes bilans de semaine s'archiveront ici pour suivre ton évolution.</p>`; return; }
+  box.innerHTML = arr.map(r => {
+    const d = new Date(r.date).toLocaleDateString("fr-FR", { day: "numeric", month: "short" });
+    const resume = (r.data && r.data.resume) || "";
+    const steps = (r.data && r.data.prochaines_etapes) || [];
+    return `<details class="hist-card"><summary><b>${htmlEsc(r.week || "Semaine")}</b> · ${d}</summary>
+      <p>${htmlEsc(resume)}</p>
+      ${steps.length ? `<h5>👉 Prochaines étapes</h5><ul>${steps.map(s => `<li>${htmlEsc(s)}</li>`).join("")}</ul>` : ""}
+    </details>`;
+  }).join("");
+}
+
+/* Wiring Coach */
+(function coachInit() {
+  const save = $("#cpSave"); if (save) save.addEventListener("click", saveCoachProfile);
+  const tbox = $("#cpTemps");
+  if (tbox) tbox.addEventListener("click", e => {
+    const b = e.target.closest("[data-temps]"); if (!b) return;
+    state.coachProfile = state.coachProfile || {};
+    state.coachProfile.tempsParJour = b.getAttribute("data-temps");
+    saveState();
+    // Maj visuelle locale uniquement (ne pas ré-rendre : ça effacerait les champs non enregistrés)
+    tbox.querySelectorAll("button").forEach(x => x.classList.toggle("active", x === b));
+  });
+  const insp = $("#coachInspirations");
+  if (insp) insp.addEventListener("click", e => {
+    const b = e.target.closest("[data-insp-del]"); if (!b) return;
+    const id = b.getAttribute("data-insp-del");
+    state.coachInspirations = (state.coachInspirations || []).filter(x => x.id !== id);
+    saveState(); renderCoachInspirations();
+  });
+  const banner = $("#coachBanner");
+  if (banner) banner.addEventListener("click", e => {
+    if (e.target.closest("#coachBannerBtn")) { const t = $("#coachReviewBtn"); if (t) t.scrollIntoView({ behavior: "smooth", block: "center" }); }
+  });
+  const ask = $("#coachAskBtn");
+  if (ask) ask.addEventListener("click", () => { const c = $("#chatBtn"); if (c) c.click(); });
+})();
+
 function renderAll() {
   saveState();
   renderAccueil();
@@ -729,6 +922,7 @@ function renderAll() {
   renderMental();
   renderLook();
   renderProgres();
+  renderCoach();
 }
 
 /* Reset visuel du champ "enregistré" quand on tape */

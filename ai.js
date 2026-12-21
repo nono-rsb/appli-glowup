@@ -367,6 +367,81 @@ async function glowSaveCard() {
   }, "image/png");
 }
 
+/* ---------- Smart Glow Up : bilan hebdo + ajustements ---------- */
+const COACH_REVIEW_PROMPT =
+`Tu es le Coach Mogup, bienveillant, motivant et expert en glow-up et en ORGANISATION, en français.
+On te donne le bilan chiffré de la semaine de la personne, son profil et son ressenti.
+Fais un bilan hebdomadaire clair puis propose des ajustements de programme RÉALISTES et personnalisés.
+RÈGLE D'OR : n'augmente JAMAIS excessivement la charge quotidienne. Privilégie simplifier, alléger, remplacer ou mieux planifier plutôt qu'ajouter. Au MAXIMUM 1 nouvelle habitude.
+Réponds UNIQUEMENT en JSON valide, sans texte autour, avec exactement ce schéma :
+{
+ "resume": string,
+ "reussites": [string],
+ "oublis": [string],
+ "difficultes": [string],
+ "objectifs_atteints": [string],
+ "ajustements": [ {"type":"add_habit|remove_habit|simplify|inspiration|objectif|planning","titre":string,"emoji":string,"detail":string,"pourquoi":string} ],
+ "prochaines_etapes": [string],
+ "encouragement": string
+}
+Règles : 2 à 4 ajustements maximum ; bienveillant et JAMAIS culpabilisant ; concret ; aucun diagnostic médical. Pour "add_habit", "emoji" = un seul émoji et "titre" = nom court de l'habitude. Pour "remove_habit", "titre" = le nom EXACT d'une habitude trop lourde à alléger. Pas d'émojis dans les clés JSON.`;
+
+let coachCurrentAjust = [];
+function coachAjLabel(t) {
+  return ({ add_habit: "➕ Nouvelle habitude", remove_habit: "➖ Alléger", simplify: "🔧 Simplifier", inspiration: "💡 Inspiration", objectif: "🎯 Objectif", planning: "🗓️ Planning" })[t] || "💡 Idée";
+}
+
+function coachRenderReview(el, data) {
+  coachCurrentAjust = Array.isArray(data.ajustements) ? data.ajustements : [];
+  const ul = (arr) => (Array.isArray(arr) && arr.length) ? "<ul>" + arr.map(s => `<li>${glowEsc(s)}</li>`).join("") + "</ul>" : "";
+  let h = `<div class="coach-review glow-rich">`;
+  if (data.resume) h += `<p class="cr-resume">${glowEsc(data.resume)}</p>`;
+  if (data.reussites && data.reussites.length) h += `<h5>✅ Réussites</h5>` + ul(data.reussites);
+  if (data.oublis && data.oublis.length) h += `<h5>🫥 Oubliés cette semaine</h5>` + ul(data.oublis);
+  if (data.difficultes && data.difficultes.length) h += `<h5>😮‍💨 Difficultés</h5>` + ul(data.difficultes);
+  if (data.objectifs_atteints && data.objectifs_atteints.length) h += `<h5>🏆 Objectifs atteints</h5>` + ul(data.objectifs_atteints);
+  if (coachCurrentAjust.length) {
+    h += `<h5>🔄 Ajustements proposés</h5><p class="hint">Tu valides ce que tu veux — rien n'est appliqué sans toi.</p>`;
+    h += coachCurrentAjust.map((a, i) => {
+      const apply = a.type === "add_habit" ? "➕ Ajouter" : (a.type === "remove_habit" ? "➖ Retirer" : "💡 Garder");
+      return `<div class="aj-card" data-aj="${i}">
+        <div class="aj-top"><span class="aj-tag">${coachAjLabel(a.type)}</span><b>${glowEsc(a.titre || "")}</b></div>
+        ${a.detail ? `<p class="aj-detail">${glowEsc(a.detail)}</p>` : ""}
+        ${a.pourquoi ? `<p class="aj-why">💬 ${glowEsc(a.pourquoi)}</p>` : ""}
+        <div class="aj-actions"><button class="btn-ghost aj-apply" data-aj-i="${i}">${apply}</button><button class="aj-ignore" data-aj-ignore="${i}">Ignorer</button></div>
+      </div>`;
+    }).join("");
+  }
+  if (data.prochaines_etapes && data.prochaines_etapes.length) h += `<h5>👉 Prochaines étapes</h5>` + ul(data.prochaines_etapes);
+  if (data.encouragement) h += `<p class="cr-encourage">💜 ${glowEsc(data.encouragement)}</p>`;
+  h += `</div>`;
+  el.className = "ai-result filled";
+  el.innerHTML = h;
+}
+
+async function coachWeeklyReview() {
+  const el = $("#coachReviewResult");
+  if (!aiGetKey()) { aiShowError(el, new Error("NO_KEY")); return; }
+  const btn = $("#coachReviewBtn"); if (btn) btn.disabled = true;
+  aiShowLoading(el);
+  try {
+    const text = (typeof coachBuildWeekText === "function") ? coachBuildWeekText() : aiBuildSummary();
+    const feedback = (($("#coachFeedback") && $("#coachFeedback").value) || "").trim();
+    const prompt = COACH_REVIEW_PROMPT + "\n\nDONNÉES DE LA SEMAINE :\n" + text + (feedback ? "\n\nRESSENTI DE LA PERSONNE :\n" + feedback : "");
+    const txt = await geminiGenerate([{ text: prompt }], { temperature: 0.5, maxOutputTokens: 900, response_mime_type: "application/json" });
+    let data; try { data = glowParse(txt); } catch { data = null; }
+    if (!data || !data.resume) { aiShowResult(el, txt); return; }
+    const review = { week: (typeof currentWeekKey === "function" ? currentWeekKey() : ""), date: new Date().toISOString(), feedback, data };
+    state.coachReviews = state.coachReviews || [];
+    state.coachReviews.unshift(review);
+    state.coachReviews = state.coachReviews.slice(0, 24);
+    saveState();
+    coachRenderReview(el, data);
+    if (typeof renderCoach === "function") renderCoach();
+  } catch (e) { aiShowError(el, e); }
+  finally { if (btn) btn.disabled = false; }
+}
+
 /* ---------- Bilan de progression ---------- */
 const PROGRESS_PROMPT =
 `Tu es un coach glow-up motivant et bienveillant, en français.
@@ -448,6 +523,14 @@ async function aiAnalyzeProgress() {
   });
   const gAna = $("#glowAnalyzeBtn"); if (gAna) gAna.addEventListener("click", glowAnalyze);
   const gSave = $("#glowSaveBtn"); if (gSave) gSave.addEventListener("click", glowSaveCard);
+  // Smart Glow Up : bilan hebdo + validation des ajustements
+  const rv = $("#coachReviewBtn"); if (rv) rv.addEventListener("click", coachWeeklyReview);
+  const rvRes = $("#coachReviewResult");
+  if (rvRes) rvRes.addEventListener("click", e => {
+    const ap = e.target.closest("[data-aj-i]"), ig = e.target.closest("[data-aj-ignore]");
+    if (ap && typeof coachApplyAjustement === "function") coachApplyAjustement(coachCurrentAjust[parseInt(ap.getAttribute("data-aj-i"), 10)], ap);
+    else if (ig) { const card = ig.closest(".aj-card"); if (card) card.classList.add("aj-done"); }
+  });
   aiRenderKeyState();
 })();
 
@@ -461,20 +544,41 @@ try { chatHistory = JSON.parse(localStorage.getItem(CHAT_STORE)) || []; } catch 
 function chatSave() { try { localStorage.setItem(CHAT_STORE, JSON.stringify(chatHistory.slice(-30))); } catch {} }
 
 const CHAT_SUGGESTS = [
+  "Que dois-je améliorer cette semaine ?",
+  "Quelle nouvelle habitude pourrais-je intégrer ?",
+  "Adapte mon programme à mon emploi du temps",
+  "Trouve-moi de nouvelles inspirations",
   "Fais-moi un planning glow-up pour la semaine",
-  "Une routine matinale efficace en 20 min",
-  "Comment organiser mes séances de sport ?",
-  "Aide-moi à rester motivé·e",
-  "Par quoi commencer mon lookmaxing ?",
 ];
 
+/* Profil + derniers bilans pour que l'assistant "apprenne" la personne */
+function coachContextText() {
+  const L = [];
+  try {
+    const p = state.coachProfile || {};
+    if (p.objectif) L.push(`Objectif principal : ${p.objectif}.`);
+    if (p.tempsParJour) L.push(`Temps dispo/jour : ${p.tempsParJour}.`);
+    if (p.prefs) L.push(`Préférences/contraintes : ${p.prefs}.`);
+    const last = (state.coachReviews || [])[0];
+    if (last && last.data) {
+      if (last.data.resume) L.push(`Dernier bilan : ${last.data.resume}`);
+      if (last.data.prochaines_etapes && last.data.prochaines_etapes.length) L.push(`Prochaines étapes conseillées : ${last.data.prochaines_etapes.join("; ")}.`);
+    }
+    const insp = (state.coachInspirations || []).slice(0, 5).map(i => i.titre);
+    if (insp.length) L.push(`Idées gardées : ${insp.join(", ")}.`);
+  } catch {}
+  return L.join("\n");
+}
+
 function chatSystemText() {
-  let summary = "";
+  let summary = "", ctx = "";
   try { summary = aiBuildSummary(); } catch {}
+  try { ctx = coachContextText(); } catch {}
   return `Tu es le Coach Mogup, un assistant IA chaleureux, motivant et bienveillant, expert en glow-up (physique, mental, lookmaxing) et surtout en ORGANISATION : routines, plannings, objectifs, gestion du temps et des priorités.
+Tu es un coach ÉVOLUTIF : tu apprends à connaître la personne via son profil et ses bilans, tu adaptes ses routines et proposes des idées pertinentes dans la durée.
 Réponds en français, de façon concrète, structurée et concise (listes, étapes, plannings clairs), avec quelques émojis. Propose des actions réalistes et personnalisées.
-Reste encourageant et non-jugeant. Aucun diagnostic médical ; pour un souci de santé, oriente vers un·e professionnel·le.
-Voici les données actuelles de la personne pour personnaliser tes réponses :
+Règle importante : ne surcharge jamais la personne — préfère alléger, simplifier ou mieux planifier plutôt qu'ajouter beaucoup. Reste encourageant et non-jugeant. Aucun diagnostic médical ; pour un souci de santé, oriente vers un·e professionnel·le.
+${ctx ? "PROFIL & SUIVI DE LA PERSONNE :\n" + ctx + "\n" : ""}DONNÉES ACTUELLES :
 ${summary || "(pas encore de données)"}`;
 }
 
