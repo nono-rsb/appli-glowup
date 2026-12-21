@@ -64,7 +64,7 @@ function aiShowResult(el, text) { el.className = "ai-result filled"; el.innerHTM
 function aiShowError(el, err) {
   el.className = "ai-result filled";
   let msg;
-  if (err.message === "NO_KEY") msg = "⚠️ Ajoute d'abord ta clé API Gemini.";
+  if (err.message === "NO_KEY") msg = "⚠️ Ajoute d'abord ta clé Gemini dans Paramètres ⚙️.";
   else if (err.message === "BAD_KEY") { msg = "❌ Clé invalide. Vérifie-la puis réessaie."; aiSetKey(""); aiRenderKeyState(); }
   else if (err.message === "QUOTA") msg = "⏳ Quota gratuit atteint pour l'instant. Réessaie un peu plus tard.";
   else if (err.message === "NETWORK") msg = "📡 Pas de connexion ou requête bloquée. Vérifie ton réseau.";
@@ -282,10 +282,10 @@ async function chatSend(text) {
     chatHistory.push({ role: "model", text: reply });
   } catch (e) {
     let msg = "❌ Erreur : " + e.message;
-    if (e.message === "BAD_KEY") { msg = "❌ Clé invalide. Reconfigure-la dans l'onglet Look."; aiSetKey(""); aiRenderKeyState(); }
+    if (e.message === "BAD_KEY") { msg = "❌ Clé invalide. Reconfigure-la dans Paramètres ⚙️."; aiSetKey(""); aiRenderKeyState(); }
     else if (e.message === "QUOTA") msg = "⏳ Quota gratuit atteint. Réessaie un peu plus tard.";
     else if (e.message === "NETWORK") msg = "📡 Pas de connexion ou requête bloquée.";
-    else if (e.message === "NO_KEY") msg = "⚠️ Ajoute ta clé Gemini dans l'onglet Look.";
+    else if (e.message === "NO_KEY") msg = "⚠️ Ajoute ta clé Gemini dans Paramètres ⚙️.";
     chatHistory.push({ role: "model", text: msg });
   }
   chatSave(); chatRender(false);

@@ -219,18 +219,7 @@
 
         <h2 class="section-title">Coach IA — analyse peau 🤖</h2>
         <div class="ai-panel">
-          <div id="aiKeyBlock">
-            <p class="hint">Analyse ta dernière photo peau avec l'IA Google Gemini (gratuite). Ta clé reste <b>sur ton appareil</b>, elle n'est jamais envoyée ailleurs qu'à Google.</p>
-            <div class="ai-key-row">
-              <input type="password" id="aiKeyInput" placeholder="Colle ta clé API Gemini ici" autocomplete="off" />
-              <button class="btn-ghost" id="aiKeySave">OK</button>
-            </div>
-            <a class="ai-link" id="aiKeyGet" href="https://aistudio.google.com/apikey" target="_blank" rel="noopener">🔑 Obtenir une clé gratuite (Google AI Studio)</a>
-          </div>
-          <div id="aiKeyReady" class="ai-key-ready" hidden>
-            <span class="ai-ok">✅ Clé configurée</span>
-            <button class="ai-link-btn" id="aiKeyChange">changer</button>
-          </div>
+          <p class="hint">Analyse ta dernière photo peau avec l'IA Google Gemini (gratuite). Configure ta clé une seule fois dans <b>Paramètres ⚙️</b> — elle reste sur ton appareil.</p>
           <button class="btn-primary" id="aiAnalyzeSkin">✨ Analyser ma dernière photo peau</button>
           <div id="aiSkinResult" class="ai-result"></div>
           <p class="ai-disclaimer">💜 Conseils bien-être généraux et bienveillants — ce n'est pas un avis médical, et tu es déjà bien comme tu es. Pour un souci de peau, vois un·e dermatologue.</p>
@@ -306,6 +295,7 @@
   <!-- Panneau Paramètres -->
   <div class="modal-overlay" id="settingsOverlay">
     <div class="modal settings-modal">
+      <div class="sheet-handle"></div>
       <div class="settings-head">
         <h3>Paramètres ⚙️</h3>
         <button class="icon-btn" id="settingsClose" aria-label="Fermer">✕</button>
@@ -320,6 +310,24 @@
         <span class="sr-txt"><b>Rappels &amp; notifications</b><small>Gérer tes rappels quotidiens</small></span>
         <span class="sr-arrow">›</span>
       </button>
+
+      <div class="settings-section">
+        <h2 class="section-title">Clé IA — Google Gemini 🤖</h2>
+        <div class="ai-panel">
+          <div id="aiKeyBlock">
+            <p class="hint">Active le Coach IA et les analyses (peau, progrès). La clé est <b>gratuite</b> et reste <b>sur ton appareil</b> — jamais envoyée ailleurs qu'à Google.</p>
+            <div class="ai-key-row">
+              <input type="password" id="aiKeyInput" placeholder="Colle ta clé API Gemini ici" autocomplete="off" />
+              <button class="btn-ghost" id="aiKeySave">OK</button>
+            </div>
+            <a class="ai-link" id="aiKeyGet" href="https://aistudio.google.com/apikey" target="_blank" rel="noopener">🔑 Obtenir une clé gratuite (Google AI Studio)</a>
+          </div>
+          <div id="aiKeyReady" class="ai-key-ready" hidden>
+            <span class="ai-ok">✅ Clé configurée</span>
+            <button class="ai-link-btn" id="aiKeyChange">changer</button>
+          </div>
+        </div>
+      </div>
 
       <div class="danger-zone">
         <h2 class="section-title">Sauvegarde 💾</h2>
