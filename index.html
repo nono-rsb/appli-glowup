@@ -44,8 +44,7 @@
         </div>
       </div>
       <div class="topbar-right">
-        <button class="icon-btn" id="chatBtn" title="Coach IA" aria-label="Coach IA">💬</button>
-        <button class="icon-btn" id="settingsBtn" title="Rappels & notifications" aria-label="Rappels">🔔</button>
+        <button class="icon-btn" id="settingsMenuBtn" title="Paramètres" aria-label="Paramètres">⚙️</button>
         <div class="streak" id="streakBadge" title="Ta série de jours actifs">
           <span class="flame">🔥</span>
           <span id="streakCount">0</span>
@@ -288,17 +287,6 @@
         <p class="hint">Prends une photo régulièrement (même angle, même lumière) pour voir ton évolution. Stockées uniquement sur ton appareil.</p>
         <input type="file" id="photoInput" accept="image/*" capture="environment" hidden />
         <div id="photoGallery" class="photo-gallery"></div>
-
-        <div class="danger-zone">
-          <h2 class="section-title">Sauvegarde 💾</h2>
-          <p class="hint">Exporte toutes tes données dans un fichier (poids, habitudes, photos, badges…) pour les sauvegarder ou changer d'appareil.</p>
-          <div class="backup-row">
-            <button class="btn-ghost" id="exportBtn">⬇ Exporter mes données</button>
-            <button class="btn-ghost" id="importBtn">⬆ Importer</button>
-          </div>
-          <input type="file" id="importInput" accept="application/json,.json" hidden />
-          <button class="btn-danger" id="resetBtn">Réinitialiser toutes mes données</button>
-        </div>
       </section>
 
     </main>
@@ -313,6 +301,37 @@
       <button class="tab" data-tab="look"><span>✨</span>Look</button>
       <button class="tab" data-tab="progres"><span>📈</span>Progrès</button>
     </nav>
+  </div>
+
+  <!-- Panneau Paramètres -->
+  <div class="modal-overlay" id="settingsOverlay">
+    <div class="modal settings-modal">
+      <div class="settings-head">
+        <h3>Paramètres ⚙️</h3>
+        <button class="icon-btn" id="settingsClose" aria-label="Fermer">✕</button>
+      </div>
+      <button class="settings-row" id="chatBtn">
+        <span class="sr-emoji">💬</span>
+        <span class="sr-txt"><b>Coach IA</b><small>Discuter, planifier, s'organiser</small></span>
+        <span class="sr-arrow">›</span>
+      </button>
+      <button class="settings-row" id="settingsBtn">
+        <span class="sr-emoji">🔔</span>
+        <span class="sr-txt"><b>Rappels &amp; notifications</b><small>Gérer tes rappels quotidiens</small></span>
+        <span class="sr-arrow">›</span>
+      </button>
+
+      <div class="danger-zone">
+        <h2 class="section-title">Sauvegarde 💾</h2>
+        <p class="hint">Exporte toutes tes données dans un fichier (poids, habitudes, photos, badges…) pour les sauvegarder ou changer d'appareil.</p>
+        <div class="backup-row">
+          <button class="btn-ghost" id="exportBtn">⬇ Exporter mes données</button>
+          <button class="btn-ghost" id="importBtn">⬆ Importer</button>
+        </div>
+        <input type="file" id="importInput" accept="application/json,.json" hidden />
+        <button class="btn-danger" id="resetBtn">Réinitialiser toutes mes données</button>
+      </div>
+    </div>
   </div>
 
   <!-- Modal ajout habitude -->

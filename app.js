@@ -808,6 +808,15 @@ function renderReminders() {
 $("#settingsBtn").addEventListener("click", () => { renderReminders(); $("#reminderModal").classList.add("open"); });
 $("#closeReminder").addEventListener("click", () => $("#reminderModal").classList.remove("open"));
 $("#reminderModal").addEventListener("click", e => { if (e.target.id === "reminderModal") $("#reminderModal").classList.remove("open"); });
+
+/* Panneau Paramètres */
+function closeSettings() { $("#settingsOverlay").classList.remove("open"); }
+$("#settingsMenuBtn").addEventListener("click", () => $("#settingsOverlay").classList.add("open"));
+$("#settingsClose").addEventListener("click", closeSettings);
+$("#settingsOverlay").addEventListener("click", e => { if (e.target.id === "settingsOverlay") closeSettings(); });
+// Ouvrir une sous-section referme le panneau (évite les overlays empilés)
+$("#chatBtn").addEventListener("click", closeSettings);
+$("#settingsBtn").addEventListener("click", closeSettings);
 $("#addReminderBtn").addEventListener("click", () => {
   state.reminders.push({ id: "r" + Date.now(), time: "18:00", label: "Nouveau rappel", on: true });
   saveState(); renderReminders(); scheduleReminders();
