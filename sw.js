@@ -1,5 +1,5 @@
 /* Mogup — service worker (cache offline) */
-const CACHE = "mogup-v11";
+const CACHE = "mogup-v12";
 const ASSETS = [
   "./",
   "./index.html",
@@ -28,6 +28,8 @@ self.addEventListener("activate", (e) => {
 
 self.addEventListener("fetch", (e) => {
   if (e.request.method !== "GET") return;
+  // Ne jamais mettre en cache les appels externes (API Gemini, etc.) : laisser passer au réseau.
+  try { if (new URL(e.request.url).origin !== self.location.origin) return; } catch (_) { return; }
   e.respondWith(
     caches.match(e.request).then((cached) =>
       cached ||

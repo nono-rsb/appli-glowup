@@ -7,10 +7,46 @@
    ============================================================ */
 
 const AI_KEY_STORE = "glowup.geminikey";
-const AI_MODEL = "gemini-2.0-flash";
+const AI_MODEL_STORE = "glowup.geminimodel";
+// Modèles essayés par défaut (du plus récent au plus compatible) si on ne peut pas lister.
+const AI_MODEL_FALLBACKS = ["gemini-2.0-flash", "gemini-2.5-flash", "gemini-flash-latest", "gemini-1.5-flash", "gemini-2.0-flash-001"];
+// Ordre de préférence quand on connaît la liste réelle des modèles de la clé.
+const AI_MODEL_PREFER = ["gemini-2.0-flash", "gemini-2.5-flash", "gemini-flash-latest", "gemini-2.5-flash-lite", "gemini-1.5-flash"];
+let aiModel = null;
+try { aiModel = localStorage.getItem(AI_MODEL_STORE) || null; } catch {}
+function aiSetModel(m) { aiModel = m || null; try { m ? localStorage.setItem(AI_MODEL_STORE, m) : localStorage.removeItem(AI_MODEL_STORE); } catch {} }
 
 function aiGetKey() { try { return localStorage.getItem(AI_KEY_STORE) || ""; } catch { return ""; } }
 function aiSetKey(k) { try { k ? localStorage.setItem(AI_KEY_STORE, k) : localStorage.removeItem(AI_KEY_STORE); } catch {} }
+
+/* Liste les modèles de la clé qui supportent generateContent (vision incluse). */
+async function aiListModels() {
+  const key = aiGetKey();
+  if (!key) return [];
+  try {
+    const res = await fetch(`https://generativelanguage.googleapis.com/v1beta/models?key=${encodeURIComponent(key)}&pageSize=200`);
+    if (!res.ok) return [];
+    const data = await res.json();
+    return (data.models || [])
+      .filter(m => (m.supportedGenerationMethods || []).includes("generateContent"))
+      .map(m => (m.name || "").replace(/^models\//, ""));
+  } catch { return []; }
+}
+
+/* Choisit (et mémorise) un modèle compatible avec la clé. */
+async function aiPickModel() {
+  const avail = await aiListModels();
+  if (!avail.length) return null;
+  const notLegacy = n => !/vision|exp|thinking|image|tts|embedding/i.test(n);
+  const chosen =
+    AI_MODEL_PREFER.find(p => avail.includes(p)) ||
+    avail.filter(n => /flash/.test(n) && notLegacy(n)).sort().reverse()[0] ||
+    avail.find(n => /flash/.test(n)) ||
+    avail.find(notLegacy) ||
+    avail[0];
+  if (chosen) aiSetModel(chosen);
+  return chosen || null;
+}
 
 function aiRenderKeyState() {
   const has = !!aiGetKey();
@@ -33,30 +69,56 @@ function aiFormat(text) {
   }).join("\n");
 }
 
+/* Un appel generateContent sur un modèle donné. Retourne {ok, status, detail, txt}. */
+async function geminiCall(model, key, body) {
+  const url = `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${encodeURIComponent(key)}`;
+  let res;
+  try {
+    res = await fetch(url, { method: "POST", headers: { "Content-Type": "application/json" }, body });
+  } catch (e) { throw new Error("NETWORK"); }
+  let detail = "", data = null;
+  if (res.ok) { try { data = await res.json(); } catch {} }
+  else { try { const j = await res.json(); detail = (j.error && j.error.message) || ""; } catch {} }
+  let txt = "";
+  if (data) {
+    const cand = data.candidates && data.candidates[0];
+    txt = cand && cand.content && cand.content.parts ? cand.content.parts.map(p => p.text || "").join("").trim() : "";
+  }
+  return { ok: res.ok, status: res.status, detail, txt };
+}
+
 async function geminiGenerate(parts, genConfig) {
   const key = aiGetKey();
   if (!key) throw new Error("NO_KEY");
-  const url = `https://generativelanguage.googleapis.com/v1beta/models/${AI_MODEL}:generateContent?key=${encodeURIComponent(key)}`;
-  let res;
-  try {
-    res = await fetch(url, {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ contents: [{ parts }], generationConfig: Object.assign({ temperature: 0.7, maxOutputTokens: 600 }, genConfig || {}) }),
-    });
-  } catch (e) { throw new Error("NETWORK"); }
-  if (!res.ok) {
-    let detail = "";
-    try { const j = await res.json(); detail = (j.error && j.error.message) || ""; } catch {}
-    if (res.status === 400 && /api key/i.test(detail)) throw new Error("BAD_KEY");
-    if (res.status === 429) throw new Error("QUOTA");
-    throw new Error("HTTP " + res.status + (detail ? " — " + detail : ""));
+  const body = JSON.stringify({ contents: [{ parts }], generationConfig: Object.assign({ temperature: 0.7, maxOutputTokens: 600 }, genConfig || {}) });
+
+  // 1) modèle mémorisé, sinon 1er repli
+  let model = aiModel || AI_MODEL_FALLBACKS[0];
+  let r = await geminiCall(model, key, body);
+
+  // 2) 404 = modèle introuvable pour cette clé -> on cherche un modèle valide et on réessaie
+  if (r.status === 404) {
+    let picked = await aiPickModel();                 // liste réelle des modèles de la clé
+    if (!picked) {                                     // sinon on teste les replis un par un
+      for (const m of AI_MODEL_FALLBACKS) {
+        if (m === model) continue;
+        const t = await geminiCall(m, key, body);
+        if (t.ok) { aiSetModel(m); return t.txt || "(Réponse vide — réessaie.)"; }
+        if (t.status !== 404) { r = t; break; }
+      }
+    } else if (picked !== model) {
+      r = await geminiCall(picked, key, body);
+    }
   }
-  const data = await res.json();
-  const cand = data.candidates && data.candidates[0];
-  const txt = cand && cand.content && cand.content.parts
-    ? cand.content.parts.map(p => p.text || "").join("").trim() : "";
-  return txt || "(Réponse vide — réessaie.)";
+
+  if (!r.ok) {
+    if (r.status === 400 && /api key/i.test(r.detail)) throw new Error("BAD_KEY");
+    if (r.status === 403) throw new Error("BAD_KEY");
+    if (r.status === 429) throw new Error("QUOTA");
+    if (r.status === 404) throw new Error("NO_MODEL");
+    throw new Error("HTTP " + r.status + (r.detail ? " — " + r.detail : ""));
+  }
+  return r.txt || "(Réponse vide — réessaie.)";
 }
 
 function aiShowLoading(el) { el.className = "ai-result filled"; el.innerHTML = `<div class="ai-loading"><span class="ai-spinner"></span>L'IA réfléchit…</div>`; }
@@ -65,7 +127,8 @@ function aiShowError(el, err) {
   el.className = "ai-result filled";
   let msg;
   if (err.message === "NO_KEY") msg = "⚠️ Ajoute d'abord ta clé Gemini dans Paramètres ⚙️.";
-  else if (err.message === "BAD_KEY") { msg = "❌ Clé invalide. Vérifie-la puis réessaie."; aiSetKey(""); aiRenderKeyState(); }
+  else if (err.message === "BAD_KEY") { msg = "❌ Clé invalide ou non activée. Vérifie-la dans Paramètres ⚙️."; aiSetKey(""); aiRenderKeyState(); }
+  else if (err.message === "NO_MODEL") msg = "❌ Aucun modèle IA compatible avec ta clé. Vérifie que l'API « Generative Language » est activée, puis réessaie.";
   else if (err.message === "QUOTA") msg = "⏳ Quota gratuit atteint pour l'instant. Réessaie un peu plus tard.";
   else if (err.message === "NETWORK") msg = "📡 Pas de connexion ou requête bloquée. Vérifie ton réseau.";
   else msg = "❌ Erreur : " + err.message;
@@ -494,6 +557,7 @@ async function chatSend(text) {
     if (e.message === "BAD_KEY") { msg = "❌ Clé invalide. Reconfigure-la dans Paramètres ⚙️."; aiSetKey(""); aiRenderKeyState(); }
     else if (e.message === "QUOTA") msg = "⏳ Quota gratuit atteint. Réessaie un peu plus tard.";
     else if (e.message === "NETWORK") msg = "📡 Pas de connexion ou requête bloquée.";
+    else if (e.message === "NO_MODEL") msg = "❌ Aucun modèle IA compatible avec ta clé. Active l'API « Generative Language », puis réessaie.";
     else if (e.message === "NO_KEY") msg = "⚠️ Ajoute ta clé Gemini dans Paramètres ⚙️.";
     chatHistory.push({ role: "model", text: msg });
   }
