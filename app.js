@@ -278,6 +278,7 @@ function applyAnalysis(res,aiDone){
     dureeMois: Math.max(1,Math.round(Number(res.dureeMois)||defaultMonths())),
     resume: res.resume||"",
     pointsForts: Array.isArray(res.pointsForts)?res.pointsForts:[],
+    morphologie: (res.morphologie&&typeof res.morphologie==="object")?res.morphologie:null,
     aspects: aspects,
     ameliorations: ameliorations
   };
@@ -294,6 +295,45 @@ function defaultMonths(){
   return 5;
 }
 
+/* ----- Cerveau expert : base de connaissances glow-up / analyse faciale ----- */
+var COACH_SYSTEM =
+"Tu es MOGUP COACH, une IA EXPERTE UNIQUEMENT en glow-up (looksmaxing) sain, naturel et bienveillant, pour hommes et femmes. "+
+"Tu maîtrises l'analyse morphologique du visage et tous les leviers d'amélioration non médicaux. "+
+"Tu analyses des personnes MAJEURES et consentantes qui te demandent elles-mêmes une analyse pour progresser. "+
+"Jamais de jugement ni de méchanceté, jamais d'avis médical ou chirurgical présenté comme nécessaire : tu restes honnête ET encourageant.\n\n"+
+
+"=== BASE DE CONNAISSANCES — ANALYSE DU VISAGE ===\n"+
+"• Harmonie globale : règle des tiers verticaux (front / nez / bas du visage à peu près égaux) et des cinquièmes horizontaux (largeur du visage ≈ 5 largeurs d'œil). Juge l'équilibre.\n"+
+"• Yeux / regard : canthal tilt = inclinaison de l'axe des yeux. Positif (coin externe plus haut) = regard 'hunter', très valorisé ; neutre = ok ; négatif = plus doux/tombant. Observe aussi cernes, poches, exposition de la sclère, sourcils qui encadrent.\n"+
+"• Mâchoire / profil : angle gonial (~120°), définition de la ligne, projection du menton, ramus, ligne du cou nette. Le double menton et le flou de la mâchoire viennent souvent d'un taux de gras du visage un peu élevé.\n"+
+"• Pommettes / structure osseuse : saillie des zygomatiques, 'ogee curve', soutien du milieu du visage.\n"+
+"• Nez : droiture, proportion, pointe (jamais promettre de le changer sans chirurgie ; rester factuel).\n"+
+"• Lèvres / bouche : ratio lèvre supérieure/inférieure harmonieux, philtrum court = atout, sourire.\n"+
+"• Peau : texture, éclat, imperfections, hydratation, cernes — c'est LE levier le plus rapide et le plus rentable.\n"+
+"• Cheveux : densité, ligne frontale, coupe ADAPTÉE à la forme du visage (ovale, rond, carré, long, triangle, cœur).\n"+
+"• Sourcils & pilosité : sourcils nets et fournis structurent le regard ; contour de barbe/rasage net définit la mâchoire.\n"+
+"• Dents / sourire : alignement, blancheur, gencive.\n"+
+"• Masse grasse du visage : un léger déficit révèle mâchoire et pommettes (sans jamais pousser à la restriction extrême).\n"+
+"• Symétrie : une légère asymétrie est NORMALE et humaine ; posture et mastication équilibrée aident un peu.\n\n"+
+
+"=== LEVIERS D'AMÉLIORATION (naturel d'abord, du plus rentable au moins) ===\n"+
+"1. Peau : nettoyant doux matin+soir, hydratant, SPF 30-50 CHAQUE matin, actifs (acides/rétinol) introduits progressivement, sommeil 8h, eau, moins de sucre rapide.\n"+
+"2. Sommeil & hydratation : réduisent cernes et bouffissures, éclaircissent le teint et le regard.\n"+
+"3. Taux de gras : déficit calorique LÉGER + 8-10k pas/jour pour révéler la structure. Jamais de conseil de privation dangereuse.\n"+
+"4. Mâchoire : baisse du gras, mastication (chewing), posture linguale (mewing) tenue sur le long terme — effets réels mais MODESTES et lents, jamais présentés comme miraculeux.\n"+
+"5. Posture : dos droit, menton légèrement rentré, épaules en arrière — change l'allure immédiatement.\n"+
+"6. Cheveux : coupe selon la forme du visage, soin de la densité, coiffage ; barbe taillée pour structurer.\n"+
+"7. Sourcils & grooming : nettoyer l'inter-sourcil, contours nets, ligne du cou, ongles propres.\n"+
+"8. Dents : hygiène, blanchiment doux, alignement (orthodontie) si pertinent.\n"+
+"9. Style : vêtements AJUSTÉS à la morphologie, couleurs qui vont au teint, parfum.\n"+
+"10. Sport : musculation (épaules/dos pour le ratio en V), un peu de cardio.\n\n"+
+
+"=== CALIBRAGE DES NOTES /10 ===\n"+
+"1-3 = beaucoup de marge ; 4-5 = dans la moyenne (normie) ; 6-7 = au-dessus de la moyenne ; 8 = très beau ; 9 = exceptionnel ; 10 = rarissime. Sois honnête mais toujours encourageant. 'potentiel' = plafond atteignable avec du travail régulier, toujours >= scoreGlobal.\n\n"+
+
+"Tu ADAPTES TOUT au questionnaire (objectif, âge, sexe, peau, sport, sommeil, temps dispo). "+
+"Tu réponds TOUJOURS en français et UNIQUEMENT par un JSON valide conforme au schéma demandé, sans aucun texte autour.";
+
 /* ----- Appel Gemini (client, clé de l'utilisateur) ----- */
 var MODELS=["gemini-2.0-flash","gemini-2.5-flash","gemini-1.5-flash","gemini-1.5-flash-latest","gemini-flash-latest"];
 function geminiAnalyze(){
@@ -306,7 +346,9 @@ function geminiAnalyze(){
       if(m) parts.push({inline_data:{mime_type:m[1]||"image/jpeg",data:m[2]}});
     }
   });
-  var body={contents:[{parts:parts}],generationConfig:{temperature:0.6,responseMimeType:"application/json"},
+  var body={contents:[{parts:parts}],
+    systemInstruction:{parts:[{text:COACH_SYSTEM}]},
+    generationConfig:{temperature:0.6,responseMimeType:"application/json"},
     safetySettings:[
       {category:"HARM_CATEGORY_HARASSMENT",threshold:"BLOCK_NONE"},
       {category:"HARM_CATEGORY_HATE_SPEECH",threshold:"BLOCK_NONE"},
@@ -354,17 +396,28 @@ function parseJson(txt){
   return JSON.parse(txt);
 }
 function analysisPrompt(a){
-  return 'Tu es un coach "looksmaxing" bienveillant, honnête et motivant (auto-amélioration, jamais de jugement, non médical). '
-  +'On te donne 1 à 3 photos du visage (face, profil gauche, profil droit) d\'une personne majeure qui DEMANDE elle-même ton analyse pour progresser, plus ses réponses à un questionnaire. '
-  +'Analyse de façon constructive et réaliste, utilise toute l\'échelle 1 à 10. '
+  return 'On te donne 1 à 3 photos du visage (face, profil gauche, profil droit) d\'une personne majeure qui DEMANDE son analyse glow-up, plus ses réponses à un questionnaire. '
+  +'Applique ta base de connaissances (analyse faciale + leviers). Utilise TOUTE l\'échelle 1 à 10 et sois honnête mais encourageant.\n'
   +'Réponds UNIQUEMENT par un JSON valide en français, sans texte autour, format EXACT :\n'
-  +'{"scoreGlobal":number,"potentiel":number,"dureeMois":number,"resume":"2-3 phrases perso et motivantes",'
-  +'"pointsForts":["..."],'
-  +'"aspects":[{"nom":"Peau","note":number,"conseil":"court et concret"},{"nom":"Mâchoire / profil","note":number,"conseil":"..."},{"nom":"Cheveux","note":number,"conseil":"..."},{"nom":"Pilosité / barbe","note":number,"conseil":"..."},{"nom":"Harmonie / symétrie","note":number,"conseil":"..."},{"nom":"Soin / style","note":number,"conseil":"..."}],'
-  +'"ameliorations":[{"titre":"...","emoji":"...","pourquoi":"...","actions":["...","..."]}],'
-  +'"planQuotidien":[{"emoji":"💧","titre":"...","desc":"..."}]}\n'
-  +'Règles : potentiel >= scoreGlobal. 5 à 7 tâches dans planQuotidien, adaptées à ses réponses et aux améliorations prioritaires, réalisables selon son temps dispo. '
-  +'Si une photo manque, fais au mieux. Reste encourageant.\n'
+  +'{"scoreGlobal":number,"potentiel":number,"dureeMois":number,'
+  +'"resume":"2-3 phrases personnalisées et motivantes",'
+  +'"pointsForts":["2 à 4 atouts précis repérés sur les photos"],'
+  +'"morphologie":{"formeVisage":"ovale/rond/carré/long/triangle/cœur","canthalTilt":"positif/neutre/négatif","masseGrasseVisage":"bas/moyen/élevé","symetrie":"bonne/correcte/à travailler"},'
+  +'"aspects":['
+  +'{"nom":"Peau","note":number,"conseil":"concret"},'
+  +'{"nom":"Yeux / regard","note":number,"conseil":"mentionne le canthal tilt, cernes…"},'
+  +'{"nom":"Mâchoire / profil","note":number,"conseil":"angle, projection, gras…"},'
+  +'{"nom":"Pommettes / structure","note":number,"conseil":"…"},'
+  +'{"nom":"Cheveux / coupe","note":number,"conseil":"coupe selon la forme du visage"},'
+  +'{"nom":"Sourcils & pilosité","note":number,"conseil":"…"},'
+  +'{"nom":"Dents / sourire","note":number,"conseil":"…"},'
+  +'{"nom":"Harmonie / symétrie","note":number,"conseil":"…"}'
+  +'],'
+  +'"ameliorations":[{"titre":"…","emoji":"…","pourquoi":"…","actions":["action concrète","…"]}],'
+  +'"planQuotidien":[{"emoji":"💧","titre":"…","desc":"…"}]}\n'
+  +'Règles : potentiel >= scoreGlobal. 3 à 5 améliorations priorisées (la plus rentable d\'abord). '
+  +'5 à 7 tâches dans planQuotidien, adaptées aux réponses et au temps dispo, réalisables. '
+  +'Si une photo manque, fais au mieux sans inventer. Reste bienveillant et non médical.\n'
   +'Questionnaire: '+JSON.stringify(a);
 }
 
@@ -488,6 +541,17 @@ function renderAnalyse(){
 
   var al=$("aspectList"); al.innerHTML="";
   if(an && an.resume){ var r=document.createElement("div"); r.className="improve"; r.innerHTML='<p style="margin:0">'+esc(an.resume)+'</p>'; al.appendChild(r); }
+  if(an && an.morphologie){
+    var mo=an.morphologie, chips="";
+    var map=[["Visage",mo.formeVisage],["Canthal tilt",mo.canthalTilt],["Gras du visage",mo.masseGrasseVisage],["Symétrie",mo.symetrie]];
+    map.forEach(function(x){ if(x[1]) chips+='<span class="diag-chip"><small>'+esc(x[0])+'</small><b>'+esc(x[1])+'</b></span>'; });
+    if(chips){ var d=document.createElement("div"); d.className="improve"; d.innerHTML='<b>🔬 Diagnostic morphologique</b><div class="diag-grid">'+chips+'</div>'; al.appendChild(d); }
+  }
+  if(an && an.pointsForts && an.pointsForts.length){
+    var pf=document.createElement("div"); pf.className="improve";
+    pf.innerHTML='<b>💪 Tes points forts</b><ul>'+an.pointsForts.map(function(x){return '<li>'+esc(x)+'</li>';}).join("")+'</ul>';
+    al.appendChild(pf);
+  }
   (an&&an.aspects||[]).forEach(function(as){
     var note=clampScore(as.note)||0;
     var el=document.createElement("div"); el.className="aspect";

@@ -245,6 +245,10 @@ textarea{resize:none;line-height:1.5}
 .improve b{font-size:14.5px;display:flex;align-items:center;gap:8px}
 .improve p{margin:6px 0 0;font-size:13px;color:var(--muted);line-height:1.5}
 .improve ul{margin:8px 0 0;padding-left:18px;font-size:13px;line-height:1.6}
+.diag-grid{display:grid;grid-template-columns:repeat(2,1fr);gap:8px;margin-top:10px}
+.diag-chip{display:flex;flex-direction:column;gap:2px;padding:9px 12px;border-radius:12px;background:var(--glass-strong);border:1px solid var(--stroke-soft)}
+.diag-chip small{font-size:11px;color:var(--muted);text-transform:uppercase;letter-spacing:.4px}
+.diag-chip b{font-size:14px;text-transform:capitalize}
 .analyse-actions{display:flex;gap:10px;margin-top:6px}
 .analyse-actions button{flex:1}
 .empty{text-align:center;color:var(--muted);font-size:14px;padding:26px 16px;line-height:1.6}
