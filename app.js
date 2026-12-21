@@ -1,1660 +1,776 @@
 /* ============================================================
-   Mogup — app logique (vanilla JS, données locales)
+   Mogup — logique (vanilla JS, 100% local sauf appel IA Google)
    ============================================================ */
+(function(){
+"use strict";
 
-const STORE_KEY = "glowup.v1";
-const todayKey = () => new Date().toISOString().slice(0, 10);
-const $ = (s, r = document) => r.querySelector(s);
-const $$ = (s, r = document) => [...r.querySelectorAll(s)];
+/* ---------- Constantes ---------- */
+var STORE_KEY = "mogup.v2";
+var KEY_GEMINI = "mogup.geminikey";
+var KEY_MODEL  = "mogup.geminimodel";
 
-/* ---------- Contenu statique ---------- */
+var AVATARS = ["😎","🧑","👨","👩","🧔","👱","🦸","🐺","🦁","🔥","🗿","👑","⚡","💎","🚀","🌟","🥷","🦅"];
 
-const QUOTES = [
-  "La discipline bat la motivation. Montre-toi, même à 60%.",
-  "Tu ne te compares qu'à la personne que tu étais hier.",
-  "Les petits gestes répétés font les grandes transformations.",
-  "Ton corps entend tout ce que ton esprit dit. Sois bienveillant·e.",
-  "Le glow-up commence à l'intérieur : sommeil, eau, mouvement.",
-  "1% mieux chaque jour = 37x mieux en un an.",
-  "La constance est plus rare que le talent. Sois constant·e.",
-  "Prends soin de toi comme de quelqu'un que tu aimes.",
+var QUOTES = [
+  "Un petit effort chaque jour > un gros effort une fois.",
+  "Le glow-up, c'est la constance, pas la perfection.",
+  "Discipline > motivation. Montre-toi.",
+  "Tu ne te compares qu'à toi d'hier.",
+  "Les détails font la différence. Reste régulier.",
+  "Chaque jour coché te rapproche de ton potentiel.",
+  "Dors, hydrate-toi, bouge. Le reste suit.",
+  "Le mog, c'est 1% de look et 99% de confiance travaillée."
 ];
 
-const FOCUS_TEMPLATE = [
-  { id: "eau", emoji: "💧", text: "Boire 2L d'eau" },
-  { id: "sommeil", emoji: "😴", text: "7-8h de sommeil" },
-  { id: "bouger", emoji: "🚶", text: "Bouger 30 min" },
-  { id: "peau", emoji: "🧴", text: "Routine peau matin + soir" },
-  { id: "ecran", emoji: "📵", text: "Pas d'écran 30 min avant de dormir" },
-  { id: "posture", emoji: "🧍", text: "Corriger ma posture" },
+/* Échelle de niveaux (looksmaxing, fun mais bienveillant) */
+var LEVELS = [
+  {min:0,   name:"Débutant"},
+  {min:4.2, name:"Normie"},
+  {min:5.2, name:"Mid 😐"},
+  {min:6.0, name:"High-Normie"},
+  {min:6.8, name:"Chadlite ✨"},
+  {min:7.6, name:"Chad 🗿"},
+  {min:8.6, name:"Gigachad 💪"},
+  {min:9.4, name:"Mog+ 👑"}
 ];
+function levelFromScore(s){
+  s = Number(s)||0; var L = LEVELS[0];
+  for(var i=0;i<LEVELS.length;i++){ if(s>=LEVELS[i].min) L=LEVELS[i]; }
+  return L.name;
+}
 
-const CHALLENGES = [
-  { t: "Semaine hydratation", d: "2L d'eau par jour, 7 jours d'affilée. Ta peau te dira merci." },
-  { t: "Semaine sommeil", d: "Au lit avant 23h chaque soir. Récupération = meilleure version." },
-  { t: "Semaine posture", d: "Épaules en arrière, menton parallèle au sol. Rappel toutes les heures." },
-  { t: "Semaine sans sucre ajouté", d: "Zéro sucre ajouté. Énergie stable, peau plus nette." },
-  { t: "Semaine cardio", d: "20 min de marche rapide ou course chaque jour." },
-];
-
-const ROUTINE_MATIN = [
-  "Boire un grand verre d'eau au réveil",
-  "S'étirer 5 min / mobilité",
-  "Nettoyant doux visage",
-  "Crème hydratante + SPF ☀️",
-  "Petit-déj protéiné",
-  "Intention / objectif du jour",
-];
-const ROUTINE_SOIR = [
-  "Double nettoyage visage",
-  "Soin ciblé (sérum / hydratant)",
-  "Brossage dents + fil dentaire",
-  "Préparer la tenue de demain",
-  "Journal / gratitude",
-  "Écran off 30 min avant dodo",
-];
-
-const DEFAULT_HABITS = [
-  { id: "h1", emoji: "💧", name: "Boire 2L d'eau" },
-  { id: "h2", emoji: "🏋️", name: "Sport / mouvement" },
-  { id: "h3", emoji: "🧴", name: "Skincare" },
-  { id: "h4", emoji: "📖", name: "Lecture 10 min" },
-  { id: "h5", emoji: "🧘", name: "Méditation / respiration" },
-];
-
-const HABIT_EMOJIS = ["💧","🏋️","🧴","📖","🧘","🥗","😴","🚶","☀️","💊","📵","✍️","🦷","🧍","🏃","🚫"];
-
-const WORKOUTS = {
-  "Full body": [
-    { n: "Pompes", s: "4 × 12" },
-    { n: "Squats", s: "4 × 15" },
-    { n: "Fentes", s: "3 × 12/jambe" },
-    { n: "Gainage", s: "3 × 45s" },
-    { n: "Superman", s: "3 × 15" },
-  ],
-  "Haut du corps": [
-    { n: "Pompes", s: "4 × max" },
-    { n: "Dips (chaise)", s: "3 × 12" },
-    { n: "Pike push-ups", s: "3 × 10" },
-    { n: "Rowing élastique", s: "4 × 12" },
-    { n: "Gainage latéral", s: "3 × 30s" },
-  ],
-  "Bas du corps": [
-    { n: "Squats", s: "4 × 20" },
-    { n: "Fentes bulgares", s: "3 × 10/jambe" },
-    { n: "Hip thrust", s: "4 × 15" },
-    { n: "Mollets", s: "4 × 20" },
-    { n: "Chaise murale", s: "3 × 45s" },
-  ],
-  "Cardio / HIIT": [
-    { n: "Jumping jacks", s: "4 × 40s" },
-    { n: "Burpees", s: "4 × 30s" },
-    { n: "Mountain climbers", s: "4 × 40s" },
-    { n: "High knees", s: "4 × 30s" },
-    { n: "Récup active", s: "1 min" },
-  ],
-  "Mobilité / Stretch": [
-    { n: "Salutation au soleil", s: "5 cycles" },
-    { n: "Étirement ischios", s: "2 × 40s" },
-    { n: "Ouverture hanches", s: "2 × 40s" },
-    { n: "Cat-cow", s: "10 reps" },
-    { n: "Étirement épaules", s: "2 × 30s" },
-  ],
-};
-
-const LOOK = {
-  "🧴 Peau": [
-    { h: "Routine minimale efficace", p: "3 étapes suffisent : nettoyer, hydrater, protéger.", li: ["Matin : nettoyant doux → hydratant → SPF 30+ (l'anti-âge n°1)", "Soir : nettoyant → hydratant (+ sérum si besoin)", "1-2×/semaine : exfoliation douce", "Ne touche pas tes boutons, change ta taie d'oreiller souvent"] },
-    { h: "Le SPF, non négociable", p: "70% du vieillissement de la peau vient du soleil. Applique-le tous les jours, même nuageux.", li: [] },
-  ],
-  "💇 Cheveux": [
-    { h: "Cheveux sains", p: "La régularité prime sur les produits chers.", li: ["Lave selon ton type (2-3×/sem souvent suffit)", "Eau tiède, pas brûlante", "Trouve une coupe adaptée à ta forme de visage", "Coupe régulière pour éviter les fourches"] },
-    { h: "Barbe / rasage", p: "", li: ["Rase dans le sens du poil pour éviter les irritations", "Hydrate après", "Si barbe : taille régulière + huile à barbe"] },
-  ],
-  "🧍 Posture": [
-    { h: "Pourquoi c'est le hack n°1", p: "Une bonne posture change instantanément ta silhouette et ta confiance. Gratuit et immédiat.", li: ["Épaules en arrière et basses", "Menton légèrement rentré, parallèle au sol", "Renforce le dos (rows, superman)", "Étire les pectoraux souvent", "Écran à hauteur des yeux"] },
-  ],
-  "👕 Style": [
-    { h: "Basiques qui marchent", p: "Des vêtements bien ajustés > vêtements chers mal taillés.", li: ["Privilégie la coupe (ni trop serré, ni trop large)", "Palette de couleurs neutres qui se combinent", "Investis dans 1 paire de chaussures propres", "Vêtements toujours propres et repassés"] },
-  ],
-  "🦷 Détails": [
-    { h: "Les petits +", p: "Ce sont les détails qui font la différence.", li: ["Sourire soigné : brossage 2×/jour + fil dentaire", "Ongles propres et coupés", "Parfum léger (une seule signature)", "Sourcils nets", "Hydrate tes lèvres et tes mains"] },
-  ],
-  "😴 Fondations": [
-    { h: "Le glow-up invisible", p: "Aucune crème ne bat un bon sommeil, de l'eau et une bonne alimentation.", li: ["7-9h de sommeil = peau réparée, yeux moins gonflés", "2L d'eau/jour", "Moins de sucre & d'ultra-transformé", "Bouge tous les jours", "Gère ton stress (respiration, nature)"] },
-  ],
-};
-
-const MOODS = [
-  { v: 1, e: "😞", l: "Dur" },
-  { v: 2, e: "😕", l: "Bof" },
-  { v: 3, e: "😐", l: "Ok" },
-  { v: 4, e: "🙂", l: "Bien" },
-  { v: 5, e: "😄", l: "Top" },
-];
-
-const SKIN_LEVELS = [
-  { v: 1, e: "😣", l: "Irritée" },
-  { v: 2, e: "😕", l: "Terne" },
-  { v: 3, e: "😐", l: "Correcte" },
-  { v: 4, e: "🙂", l: "Nette" },
-  { v: 5, e: "✨", l: "Glowy" },
-];
-
-const CARE_EMOJIS = ["💇","🧖","💆","💅","🪒","🧴","🦷","👁️","🛁","✂️","🧼","💈"];
-
-const SMART_REMINDERS = [
-  { time: "08:30", label: "☀️ As-tu mis ton SPF ?" },
-  { time: "22:00", label: "🧴 Double nettoyage + soin visage" },
-  { time: "12:30", label: "💧 Hydrate-toi (eau + lèvres)" },
-  { time: "23:00", label: "🦷 Brossage + fil dentaire" },
-  { time: "20:00", label: "🧍 Check posture : épaules en arrière" },
-];
-
-const LOOK_PATH = [
-  {
-    id: "p1", title: "Phase 1 — Fondations", emoji: "🧱",
-    sub: "La base invisible : 80% du glow-up. Maîtrise ça d'abord.",
-    steps: [
-      ["p1a", "Dormir 7-8h à heure régulière (peau réparée, traits reposés)"],
-      ["p1b", "Boire 1,5-2L d'eau par jour"],
-      ["p1c", "Routine peau simple matin ET soir (nettoyer → hydrater)"],
-      ["p1d", "SPF 30+ tous les matins, même en hiver"],
-      ["p1e", "Arrêter de toucher/gratter son visage"],
-      ["p1f", "Corriger sa posture : épaules en arrière, menton parallèle au sol"],
-      ["p1g", "Bouger tous les jours (marche, sport, étirements)"],
-    ],
-  },
-  {
-    id: "p2", title: "Phase 2 — Soin & grooming", emoji: "✂️",
-    sub: "Les détails nets qui changent tout.",
-    steps: [
-      ["p2a", "Trouver une coupe adaptée à ta forme de visage"],
-      ["p2b", "Sourcils nets (sans excès)"],
-      ["p2c", "Barbe/rasage propre + hydratation après"],
-      ["p2d", "Dents : brossage 2×/jour + fil dentaire"],
-      ["p2e", "Ongles propres et coupés"],
-      ["p2f", "Hydrater lèvres et mains"],
-      ["p2g", "Ajouter un sérum ciblé si besoin (vitamine C, acide salicylique…)"],
-    ],
-  },
-  {
-    id: "p3", title: "Phase 3 — Style & allure", emoji: "👑",
-    sub: "Mettre en valeur ce que tu as construit.",
-    steps: [
-      ["p3a", "Vêtements bien ajustés (ni trop serrés ni trop larges)"],
-      ["p3b", "Se composer une palette de couleurs qui se combinent"],
-      ["p3c", "1 paire de chaussures propres et polyvalentes"],
-      ["p3d", "Un parfum signature léger"],
-      ["p3e", "Travailler le langage corporel : calme, contact visuel, sourire"],
-      ["p3f", "Soigner sa silhouette (sport régulier + alimentation)"],
-    ],
-  },
-];
-
-const WEEK_PROGRAM = [
-  { d: "Lun", focus: "Haut du corps — Poussée", ex: "Pecs, épaules, triceps", w: "Haut du corps" },
-  { d: "Mar", focus: "Bas du corps", ex: "Quadris, fessiers, mollets", w: "Bas du corps" },
-  { d: "Mer", focus: "Mobilité / repos actif", ex: "Étirements, marche", w: "Mobilité / Stretch" },
-  { d: "Jeu", focus: "Haut du corps — Tirage", ex: "Dos, biceps, posture", w: "Haut du corps" },
-  { d: "Ven", focus: "Full body + gainage", ex: "Corps entier, core", w: "Full body" },
-  { d: "Sam", focus: "Cardio / HIIT", ex: "Brûle-graisses, abdos visibles", w: "Cardio / HIIT" },
-  { d: "Dim", focus: "Repos complet", ex: "Récupération, sommeil", w: null },
-];
-
-const PROGRAM_TIPS = [
-  "Progression : ajoute 1-2 reps ou une série dès que c'est trop facile.",
-  "Protéines à chaque repas (~1,6 g/kg/jour) pour construire du muscle.",
-  "Sommeil 7-9h : c'est là que le muscle se répare et que tu grandis.",
-  "Abdos visibles = cuisine : léger déficit calorique + constance.",
-  "Échauffe-toi 5 min avant, étire-toi après. Qualité > quantité.",
-  "Repos : 48h avant de retravailler le même groupe musculaire.",
+/* Questionnaire */
+var QUESTIONS = [
+  {key:"objectif",emoji:"🎯",title:"Ton objectif n°1 ?",hint:"Ce sur quoi on va surtout bosser.",type:"choice",
+   options:[["Physique athlétique","💪"],["Visage / jawline","😎"],["Peau nette","✨"],["Style & allure","🧥"],["Tout le glow-up","🌟"]]},
+  {key:"sexe",emoji:"🧬",title:"Tu es ?",hint:"Pour adapter les conseils.",type:"choice",
+   options:[["Homme","👨"],["Femme","👩"],["Je préfère ne pas dire","🙂"]]},
+  {key:"age",emoji:"🎂",title:"Ta tranche d'âge ?",hint:"",type:"choice",
+   options:[["Moins de 16","🧒"],["16–20","🧑"],["21–25","😎"],["26–30","🧔"],["30+","🦅"]]},
+  {key:"sport",emoji:"🏋️",title:"Tu bouges combien ?",hint:"Activité physique actuelle.",type:"choice",
+   options:[["Jamais","🛋️"],["1–2× / semaine","🚶"],["3–4× / semaine","🏃"],["5×+ / semaine","🔥"]]},
+  {key:"sommeil",emoji:"😴",title:"Tu dors combien ?",hint:"Le sommeil = 50% du glow-up.",type:"choice",
+   options:[["Moins de 6h","😵"],["6–7h","😐"],["7–8h","🙂"],["8h+","😌"]]},
+  {key:"peau",emoji:"🧴",title:"Ta peau, c'est plutôt ?",hint:"",type:"choice",
+   options:[["Sèche","🏜️"],["Grasse","💧"],["Mixte","🌗"],["Normale","✨"],["Acné / imperfections","🔴"]]},
+  {key:"temps",emoji:"⏱️",title:"Temps dispo par jour ?",hint:"Pour calibrer ton plan.",type:"choice",
+   options:[["~10 min","⚡"],["~20 min","🙂"],["~30 min","💪"],["1h+","🚀"]]},
+  {key:"motivation",emoji:"💬",title:"Qu'est-ce qui te motive ?",hint:"Facultatif — ça aide le coach à personnaliser.",type:"text"}
 ];
 
 /* ---------- État ---------- */
-
-function freshDay() {
-  return { focus: {}, routineM: {}, routineS: {}, habits: {}, mood: null, gratitude: "", win: "", workout: null };
-}
-
-function loadState() {
-  let s;
-  try { s = JSON.parse(localStorage.getItem(STORE_KEY)); } catch { s = null; }
-  if (!s) {
-    s = { habitDefs: DEFAULT_HABITS.slice(), days: {}, bestStreak: 0, weekChallenge: weekIndex(), reminders: null };
-  }
-  s.days = s.days || {};
-  s.habitDefs = s.habitDefs || DEFAULT_HABITS.slice();
-  if (!s.reminders) s.reminders = [
-    { id: "r1", time: "08:00", label: "Routine du matin ☀️", on: true },
-    { id: "r2", time: "13:00", label: "Bouge un peu + bois de l'eau 💧", on: true },
-    { id: "r3", time: "21:30", label: "Routine du soir & journal 🌙", on: true },
-  ];
-  s.profile = s.profile || { height: null };
-  s.measures = s.measures || [];
-  s.records = s.records || { squat: 0, pushup: 0 };
-  s.badgesSeen = s.badgesSeen || [];
-  s.lookPath = s.lookPath || {};
-  s.coachProfile = s.coachProfile || { objectif: "", tempsParJour: "", prefs: "" };
-  s.coachReviews = s.coachReviews || [];
-  s.coachInspirations = s.coachInspirations || [];
-  if (!s.careTasks) s.careTasks = [
-    { id: "c1", emoji: "💇", name: "Coupe de cheveux", every: 28, last: null },
-    { id: "c2", emoji: "🧖", name: "Gommage visage", every: 7, last: null },
-    { id: "c3", emoji: "💆", name: "Masque hydratant", every: 7, last: null },
-    { id: "c4", emoji: "💅", name: "Couper les ongles", every: 10, last: null },
-  ];
-  if (!s.days[todayKey()]) s.days[todayKey()] = freshDay();
-  return s;
-}
-
-function saveState() {
-  try { localStorage.setItem(STORE_KEY, JSON.stringify(state)); } catch {}
-}
-
-function weekIndex() { return Math.floor(Date.now() / (7 * 864e5)); }
-
-let state = loadState();
-const day = () => state.days[todayKey()];
-
-/* ---------- Utils ---------- */
-
-function toast(msg) {
-  const t = $("#toast");
-  t.textContent = msg;
-  t.classList.add("show");
-  clearTimeout(toast._t);
-  toast._t = setTimeout(() => t.classList.remove("show"), 1800);
-}
-
-function lastNDates(n) {
-  const arr = [];
-  for (let i = n - 1; i >= 0; i--) {
-    const d = new Date();
-    d.setDate(d.getDate() - i);
-    arr.push(d.toISOString().slice(0, 10));
-  }
-  return arr;
-}
-
-function dayScore(key) {
-  const d = state.days[key];
-  if (!d) return 0;
-  let total = 0, done = 0;
-  total += FOCUS_TEMPLATE.length; done += Object.values(d.focus || {}).filter(Boolean).length;
-  total += ROUTINE_MATIN.length; done += Object.values(d.routineM || {}).filter(Boolean).length;
-  total += ROUTINE_SOIR.length; done += Object.values(d.routineS || {}).filter(Boolean).length;
-  total += state.habitDefs.length; done += state.habitDefs.filter(h => d.habits && d.habits[h.id]).length;
-  if (d.workout) done += 1; total += 1;
-  if (d.mood) done += 1; total += 1;
-  return total ? Math.round((done / total) * 100) : 0;
-}
-
-function computeStreak() {
-  let streak = 0;
-  for (let i = 0; i < 400; i++) {
-    const d = new Date(); d.setDate(d.getDate() - i);
-    const key = d.toISOString().slice(0, 10);
-    if (dayScore(key) >= 40) streak++;
-    else { if (i === 0) continue; break; }
-  }
-  if (streak > (state.bestStreak || 0)) { state.bestStreak = streak; }
-  return streak;
-}
-
-/* ---------- Navigation ---------- */
-
-function switchView(name) {
-  $$(".view").forEach(v => v.classList.toggle("active", v.dataset.view === name));
-  $$(".tab").forEach(t => t.classList.toggle("active", t.dataset.tab === name));
-  window.scrollTo({ top: 0, behavior: "smooth" });
-  renderAll();
-}
-
-$$(".tab").forEach(t => t.addEventListener("click", () => switchView(t.dataset.tab)));
-
-/* ---------- Rendu : Accueil ---------- */
-
-function renderAccueil() {
-  const h = new Date().getHours();
-  const greet = h < 6 ? "Bonne nuit 🌙" : h < 12 ? "Bonjour ☀️" : h < 18 ? "Bon après-midi 👋" : "Bonsoir 🌆";
-  $("#greeting").textContent = greet;
-  const qi = new Date().getDate() % QUOTES.length;
-  $("#quote").textContent = "« " + QUOTES[qi] + " »";
-
-  const score = dayScore(todayKey());
-  $("#dayScore").textContent = score + "%";
-  const circ = 2 * Math.PI * 52;
-  $("#ringFg").style.strokeDashoffset = circ * (1 - score / 100);
-
-  const streak = computeStreak();
-  $("#streakCount").textContent = streak;
-  $("#statStreak").textContent = streak;
-
-  const habitsDone = state.habitDefs.filter(x => day().habits[x.id]).length;
-  $("#statHabits").textContent = habitsDone + "/" + state.habitDefs.length;
-
-  const wk = lastNDates(7).filter(k => state.days[k] && state.days[k].workout).length;
-  $("#statWorkouts").textContent = wk;
-
-  const moods = lastNDates(7).map(k => state.days[k] && state.days[k].mood).filter(Boolean);
-  const avg = moods.length ? (moods.reduce((a, b) => a + b, 0) / moods.length) : 0;
-  $("#statMood").textContent = avg ? (MOODS.find(m => Math.round(avg) === m.v) || {}).e || "—" : "—";
-
-  // Focus list
-  const fl = $("#focusList");
-  fl.innerHTML = "";
-  FOCUS_TEMPLATE.forEach(f => {
-    const done = !!day().focus[f.id];
-    const el = document.createElement("div");
-    el.className = "focus-item" + (done ? " done" : "");
-    el.innerHTML = `<span class="fi-emoji">${f.emoji}</span><span class="fi-text">${f.text}</span><span class="fi-check">✓</span>`;
-    el.addEventListener("click", () => { day().focus[f.id] = !done; saveState(); renderAccueil(); });
-    fl.appendChild(el);
-  });
-
-  // Challenge
-  const c = CHALLENGES[weekIndex() % CHALLENGES.length];
-  $("#challengeCard").innerHTML = `<h3>🎯 ${c.t}</h3><p>${c.d}</p>`;
-}
-
-/* ---------- Rendu : Routine ---------- */
-
-function renderRoutine() {
-  const buildList = (items, storeKey, container) => {
-    const el = $(container);
-    el.innerHTML = "";
-    items.forEach((txt, i) => {
-      const done = !!day()[storeKey][i];
-      const it = document.createElement("div");
-      it.className = "check-item" + (done ? " done" : "");
-      it.innerHTML = `<span class="ci-box">✓</span><span class="ci-txt">${txt}</span>`;
-      it.addEventListener("click", () => { day()[storeKey][i] = !done; saveState(); renderRoutine(); });
-      el.appendChild(it);
-    });
-  };
-  buildList(ROUTINE_MATIN, "routineM", "#routineMatin");
-  buildList(ROUTINE_SOIR, "routineS", "#routineSoir");
-
-  const total = ROUTINE_MATIN.length + ROUTINE_SOIR.length;
-  const done = Object.values(day().routineM).filter(Boolean).length + Object.values(day().routineS).filter(Boolean).length;
-  const pct = total ? Math.round((done / total) * 100) : 0;
-  $("#routineBar").style.width = pct + "%";
-  $("#routinePct").textContent = pct + "%";
-}
-
-/* ---------- Rendu : Habitudes ---------- */
-
-function renderHabits() {
-  const el = $("#habitList");
-  el.innerHTML = "";
-  state.habitDefs.forEach(h => {
-    const done = !!day().habits[h.id];
-    // mini streak (7j)
-    const week = lastNDates(7).map(k => state.days[k] && state.days[k].habits && state.days[k].habits[h.id]);
-    let hs = 0;
-    for (let i = 6; i >= 0; i--) { if (week[i]) hs++; else if (i === 6) continue; else break; }
-    const card = document.createElement("div");
-    card.className = "habit" + (done ? " done" : "");
-    card.innerHTML = `
-      <div class="habit-top">
-        <span class="habit-emoji">${h.emoji}</span>
-        <div style="flex:1">
-          <div class="habit-name">${h.name}</div>
-          <div class="habit-streak">🔥 ${hs}j · ${week.filter(Boolean).length}/7 cette semaine</div>
-        </div>
-        <button class="habit-del" title="Supprimer">✕</button>
-        <button class="habit-toggle">✓</button>
-      </div>
-      <div class="habit-week">${week.map(w => `<span class="hw-dot ${w ? "on" : ""}"></span>`).join("")}</div>`;
-    card.querySelector(".habit-toggle").addEventListener("click", () => {
-      day().habits[h.id] = !done; saveState(); renderHabits();
-      if (!done) toast("Bien joué ! 🔥");
-    });
-    card.querySelector(".habit-del").addEventListener("click", () => {
-      if (confirm(`Supprimer « ${h.name} » ?`)) {
-        state.habitDefs = state.habitDefs.filter(x => x.id !== h.id);
-        saveState(); renderHabits();
-      }
-    });
-    el.appendChild(card);
-  });
-}
-
-/* ---------- Modal habitude ---------- */
-
-let selectedEmoji = HABIT_EMOJIS[0];
-function openHabitModal() {
-  $("#habitInput").value = "";
-  selectedEmoji = HABIT_EMOJIS[0];
-  const box = $("#habitEmojis");
-  box.innerHTML = "";
-  HABIT_EMOJIS.forEach(e => {
-    const b = document.createElement("button");
-    b.textContent = e;
-    if (e === selectedEmoji) b.classList.add("sel");
-    b.addEventListener("click", () => {
-      selectedEmoji = e;
-      $$("#habitEmojis button").forEach(x => x.classList.remove("sel"));
-      b.classList.add("sel");
-    });
-    box.appendChild(b);
-  });
-  $("#habitModal").classList.add("open");
-}
-$("#addHabitBtn").addEventListener("click", openHabitModal);
-$("#cancelHabit").addEventListener("click", () => $("#habitModal").classList.remove("open"));
-$("#habitModal").addEventListener("click", e => { if (e.target.id === "habitModal") $("#habitModal").classList.remove("open"); });
-$("#confirmHabit").addEventListener("click", () => {
-  const name = $("#habitInput").value.trim();
-  if (!name) { toast("Donne un nom à ton habitude"); return; }
-  state.habitDefs.push({ id: "h" + Date.now(), emoji: selectedEmoji, name });
-  saveState(); $("#habitModal").classList.remove("open"); renderHabits(); toast("Habitude ajoutée ✨");
-});
-
-/* ---------- Rendu : Entraînement ---------- */
-
-let currentWorkout = Object.keys(WORKOUTS)[0];
-
-function renderWeekProgram() {
-  const el = $("#weekProgram");
-  if (!el) return;
-  const todayIdx = (new Date().getDay() + 6) % 7; // Lun=0
-  el.innerHTML = "";
-  WEEK_PROGRAM.forEach((d, i) => {
-    const rest = !d.w;
-    const row = document.createElement("div");
-    row.className = "wp-day" + (i === todayIdx ? " today" : "") + (rest ? " rest" : "");
-    row.innerHTML = `<span class="wp-badge">${d.d}${i === todayIdx ? " •" : ""}</span>
-      <div class="wp-info"><div class="wp-focus">${d.focus}</div><div class="wp-ex">${d.ex}</div></div>
-      ${rest ? "" : `<span class="wp-go">›</span>`}`;
-    if (!rest) row.addEventListener("click", () => {
-      currentWorkout = d.w;
-      renderTraining();
-      const seg = $("#workoutSeg");
-      if (seg) seg.scrollIntoView({ behavior: "smooth", block: "center" });
-      toast("Séance « " + d.w + " » chargée 💪");
-    });
-    el.appendChild(row);
-  });
-  const tips = $("#programTips");
-  if (tips) tips.innerHTML = `<h4>💡 Principes pour un physique athlétique</h4><ul>${PROGRAM_TIPS.map(t => `<li>${t}</li>`).join("")}</ul>`;
-}
-
-function renderTraining() {
-  renderWeekProgram();
-  const seg = $("#workoutSeg");
-  seg.innerHTML = "";
-  Object.keys(WORKOUTS).forEach(name => {
-    const b = document.createElement("button");
-    b.textContent = name;
-    if (name === currentWorkout) b.classList.add("active");
-    b.addEventListener("click", () => { currentWorkout = name; renderTraining(); });
-    seg.appendChild(b);
-  });
-
-  const det = $("#workoutDetail");
-  det.innerHTML = "";
-  WORKOUTS[currentWorkout].forEach(ex => {
-    const e = document.createElement("div");
-    e.className = "ex";
-    e.innerHTML = `<span class="ex-name">${ex.n}</span><span class="ex-sets">${ex.s}</span>`;
-    det.appendChild(e);
-  });
-
-  const btn = $("#logWorkoutBtn");
-  btn.textContent = day().workout ? "Séance validée ✓ (modifier)" : "Valider ma séance ✓";
-
-  const hist = $("#workoutHistory");
-  hist.innerHTML = "";
-  const labels = ["L", "M", "M", "J", "V", "S", "D"];
-  lastNDates(7).forEach(k => {
-    const d = new Date(k);
-    const on = state.days[k] && state.days[k].workout;
-    const el = document.createElement("div");
-    el.className = "wd" + (on ? " on" : "");
-    el.innerHTML = `<small>${labels[(d.getDay() + 6) % 7]}</small>${on ? "✓" : "·"}`;
-    hist.appendChild(el);
-  });
-
-  // Coach : records & totaux
-  $("#prSquat").textContent = (state.records && state.records.squat) || 0;
-  $("#prPush").textContent = (state.records && state.records.pushup) || 0;
-  $("#totSquat").textContent = sumCoach("squat");
-  $("#totPush").textContent = sumCoach("pushup");
-  const cw = $("#coachWeek");
-  cw.innerHTML = "";
-  lastNDates(7).forEach(k => {
-    const d = new Date(k);
-    const c = state.days[k] && state.days[k].coach;
-    const n = c ? (c.squat || 0) + (c.pushup || 0) : 0;
-    const el = document.createElement("div");
-    el.className = "wd" + (n ? " on" : "");
-    el.innerHTML = `<small>${labels[(d.getDay() + 6) % 7]}</small>${n || "·"}`;
-    cw.appendChild(el);
-  });
-}
-function sumCoach(exo) {
-  return Object.values(state.days).reduce((a, d) => a + ((d.coach && d.coach[exo]) || 0), 0);
-}
-$("#logWorkoutBtn").addEventListener("click", () => {
-  day().workout = day().workout ? null : currentWorkout;
-  saveState(); renderTraining();
-  toast(day().workout ? "Séance validée 💪" : "Séance annulée");
-});
-
-/* ---------- Rendu : Mental ---------- */
-
-function renderMental() {
-  const mp = $("#moodPicker");
-  mp.innerHTML = "";
-  MOODS.forEach(m => {
-    const b = document.createElement("button");
-    b.className = "mood-btn" + (day().mood === m.v ? " sel" : "");
-    b.innerHTML = `${m.e}<small>${m.l}</small>`;
-    b.addEventListener("click", () => { day().mood = m.v; saveState(); renderMental(); toast("Humeur enregistrée"); });
-    mp.appendChild(b);
-  });
-  $("#gratitude").value = day().gratitude || "";
-  $("#journalWin").value = day().win || "";
-}
-$("#saveJournalBtn").addEventListener("click", () => {
-  day().gratitude = $("#gratitude").value;
-  day().win = $("#journalWin").value;
-  saveState();
-  $("#journalSaved").textContent = "Enregistré ✓ " + new Date().toLocaleTimeString("fr-FR", { hour: "2-digit", minute: "2-digit" });
-  toast("Journal enregistré 📝");
-});
-
-/* ---------- Respiration 4-7-8 ---------- */
-
-let breathRunning = false, breathTimer = null, breathCountdown = null;
-$("#breathBtn").addEventListener("click", () => {
-  if (breathRunning) { stopBreath(); return; }
-  breathRunning = true;
-  $("#breathBtn").textContent = "Arrêter";
-  let cycle = 0;
-  const circle = $("#breathCircle"), txt = $("#breathText");
-  const phases = [
-    { c: "in", t: "Inspire…", d: 4000 },
-    { c: "hold", t: "Retiens…", d: 7000 },
-    { c: "out", t: "Expire…", d: 8000 },
-  ];
-  let pi = 0;
-  const run = () => {
-    if (!breathRunning) return;
-    const p = phases[pi];
-    circle.classList.remove("in", "hold", "out");
-    circle.classList.add(p.c);
-    circle.style.transitionDuration = (p.d / 1000) + "s";
-    let remaining = Math.round(p.d / 1000);
-    txt.textContent = p.t + " " + remaining;
-    clearInterval(breathCountdown);
-    breathCountdown = setInterval(() => { remaining--; if (remaining > 0) txt.textContent = p.t + " " + remaining; }, 1000);
-    breathTimer = setTimeout(() => {
-      pi = (pi + 1) % 3;
-      if (pi === 0) { cycle++; if (cycle >= 4) { stopBreath(true); return; } }
-      run();
-    }, p.d);
-  };
-  run();
-});
-function stopBreath(done) {
-  breathRunning = false;
-  clearTimeout(breathTimer);
-  clearInterval(breathCountdown);
-  const circle = $("#breathCircle");
-  circle.classList.remove("in", "hold", "out");
-  circle.style.transitionDuration = "1s";
-  $("#breathText").textContent = done ? "Bravo 🌿" : "Prêt·e ?";
-  $("#breathBtn").textContent = "Démarrer 4·7·8";
-  if (done) toast("Séance de respiration terminée 🌿");
-}
-
-/* ---------- Rendu : Lookmaxing ---------- */
-
-let currentLook = Object.keys(LOOK)[0];
-function renderLook() {
-  const cats = $("#lookCats");
-  cats.innerHTML = "";
-  Object.keys(LOOK).forEach(name => {
-    const b = document.createElement("button");
-    b.textContent = name;
-    if (name === currentLook) b.classList.add("active");
-    b.addEventListener("click", () => { currentLook = name; renderLook(); });
-    cats.appendChild(b);
-  });
-  const content = $("#lookContent");
-  content.innerHTML = "";
-  LOOK[currentLook].forEach(card => {
-    const el = document.createElement("div");
-    el.className = "look-card";
-    el.innerHTML = `<h4>${card.h}</h4>${card.p ? `<p>${card.p}</p>` : ""}${card.li.length ? `<ul>${card.li.map(x => `<li>${x}</li>`).join("")}</ul>` : ""}`;
-    content.appendChild(el);
-  });
-  if (typeof renderSkin === "function") renderSkin();
-  if (typeof renderCare === "function") renderCare();
-  if (typeof renderSkinPhotos === "function") renderSkinPhotos();
-  if (typeof renderSmartReminders === "function") renderSmartReminders();
-  if (typeof renderLookPath === "function") renderLookPath();
-}
-
-/* ---------- Parcours lookmaxing ---------- */
-
-function renderLookPath() {
-  const container = $("#lookPath");
-  if (!container) return;
-  container.innerHTML = "";
-  let totalSteps = 0, totalDone = 0;
-  let prevPhaseComplete = true;
-  LOOK_PATH.forEach(phase => {
-    const doneCount = phase.steps.filter(([id]) => state.lookPath[id]).length;
-    totalSteps += phase.steps.length; totalDone += doneCount;
-    const locked = !prevPhaseComplete;
-    const el = document.createElement("div");
-    el.className = "path-phase" + (locked ? " locked" : "");
-    el.innerHTML = `<h4>${phase.emoji} ${phase.title} <span style="margin-left:auto;font-size:11px;color:var(--txt-dim)">${doneCount}/${phase.steps.length}</span></h4>
-      <div class="ph-sub">${phase.sub}</div>` +
-      phase.steps.map(([id, txt]) => {
-        const done = !!state.lookPath[id];
-        return `<div class="path-step${done ? " done" : ""}" data-step="${id}"><span class="ps-box">✓</span><span class="ps-txt">${txt}</span></div>`;
-      }).join("") +
-      (locked ? `<div class="ph-lock">🔒 Termine la phase précédente pour des fondations solides (tu peux quand même cocher).</div>` : "");
-    el.querySelectorAll(".path-step").forEach(step => {
-      step.addEventListener("click", () => {
-        const id = step.dataset.step;
-        state.lookPath[id] = !state.lookPath[id];
-        saveState(); renderLookPath();
-        if (state.lookPath[id]) toast("Étape validée ✨");
-      });
-    });
-    container.appendChild(el);
-    prevPhaseComplete = doneCount === phase.steps.length;
-  });
-  const pct = totalSteps ? Math.round((totalDone / totalSteps) * 100) : 0;
-  const bar = $("#lookPathBar"), lbl = $("#lookPathPct");
-  if (bar) bar.style.width = pct + "%";
-  if (lbl) lbl.textContent = pct + "%";
-}
-
-/* ---------- Rendu : Progrès ---------- */
-
-function renderProgres() {
-  const activeDays = Object.keys(state.days).filter(k => dayScore(k) >= 40).length;
-  $("#pTotalDays").textContent = activeDays;
-  $("#pBestStreak").textContent = state.bestStreak || 0;
-  $("#pJournal").textContent = Object.values(state.days).filter(d => (d.gratitude && d.gratitude.trim()) || (d.win && d.win.trim())).length;
-  $("#pWorkouts").textContent = Object.values(state.days).filter(d => d.workout).length;
-
-  const chart = $("#scoreChart");
-  chart.innerHTML = "";
-  lastNDates(14).forEach(k => {
-    const sc = dayScore(k);
-    const d = new Date(k);
-    const bar = document.createElement("div");
-    bar.className = "cbar";
-    bar.innerHTML = `<div class="fill" style="height:${Math.max(sc, 2)}%"></div><span class="clbl">${d.getDate()}</span>`;
-    chart.appendChild(bar);
-  });
-
-  const mc = $("#moodChart");
-  mc.innerHTML = "";
-  lastNDates(14).forEach(k => {
-    const m = state.days[k] && state.days[k].mood;
-    const d = new Date(k);
-    const bar = document.createElement("div");
-    bar.className = "cbar";
-    const emo = m ? MOODS.find(x => x.v === m).e : "·";
-    bar.innerHTML = `<div class="fill" style="height:${m ? m * 18 : 6}px">${m ? emo : ""}</div><span class="clbl">${d.getDate()}</span>`;
-    mc.appendChild(bar);
-  });
-  if (typeof renderPhotos === "function") renderPhotos();
-  if (typeof renderMeasures === "function") renderMeasures();
-  if (typeof renderBadges === "function") renderBadges();
-}
-$("#resetBtn").addEventListener("click", () => {
-  if (confirm("Effacer toutes tes données Mogup ? Cette action est irréversible.")) {
-    localStorage.removeItem(STORE_KEY);
-    state = loadState();
-    toast("Données réinitialisées");
-    renderAll();
-  }
-});
-
-/* ---------- Rendu global ---------- */
-
-/* ============================================================
-   SMART GLOW UP — coach évolutif (profil, bilan, dashboard)
-   ============================================================ */
-
-function htmlEsc(s) { return String(s == null ? "" : s).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;"); }
-
-function isoWeekKey(dt) {
-  const d = new Date(Date.UTC(dt.getFullYear(), dt.getMonth(), dt.getDate()));
-  const dayN = (d.getUTCDay() + 6) % 7;
-  d.setUTCDate(d.getUTCDate() - dayN + 3);
-  const firstThu = new Date(Date.UTC(d.getUTCFullYear(), 0, 4));
-  const week = 1 + Math.round(((d - firstThu) / 864e5 - 3 + ((firstThu.getUTCDay() + 6) % 7)) / 7);
-  return d.getUTCFullYear() + "-S" + String(week).padStart(2, "0");
-}
-function currentWeekKey() { return isoWeekKey(new Date()); }
-function weekDates() {
-  const now = new Date(), dayN = (now.getDay() + 6) % 7;
-  const mon = new Date(now); mon.setDate(now.getDate() - dayN);
-  const arr = [];
-  for (let i = 0; i < 7; i++) { const d = new Date(mon); d.setDate(mon.getDate() + i); arr.push(d.toISOString().slice(0, 10)); }
-  return arr;
-}
-
-function coachWeekStats() {
-  const dates = weekDates(), today = todayKey();
-  const past = dates.filter(k => k <= today);
-  const habits = state.habitDefs.map(h => ({
-    id: h.id, emoji: h.emoji, name: h.name,
-    done: past.filter(k => state.days[k] && state.days[k].habits && state.days[k].habits[h.id]).length,
-    total: past.length,
-  }));
-  const workouts = past.filter(k => state.days[k] && state.days[k].workout).length;
-  const moods = past.map(k => state.days[k] && state.days[k].mood).filter(Boolean);
-  const avgMood = moods.length ? moods.reduce((a, b) => a + b, 0) / moods.length : null;
-  const scores = past.map(k => dayScore(k));
-  const avgScore = scores.length ? Math.round(scores.reduce((a, b) => a + b, 0) / scores.length) : 0;
-  const possible = habits.reduce((a, h) => a + h.total, 0);
-  const doneH = habits.reduce((a, h) => a + h.done, 0);
-  const regularity = possible ? Math.round(doneH / possible * 100) : 0;
-  return { dates, past, habits, workouts, avgMood, avgScore, regularity, weekKey: currentWeekKey() };
-}
-
-/* Texte détaillé envoyé à l'IA pour le bilan */
-function coachBuildWeekText() {
-  const st = coachWeekStats(), p = state.coachProfile || {}, L = [];
-  L.push(`Semaine ${st.weekKey}, ${st.past.length} jour(s) écoulé(s).`);
-  if (p.objectif) L.push(`Objectif principal : ${p.objectif}.`);
-  if (p.tempsParJour) L.push(`Temps disponible par jour : ${p.tempsParJour}.`);
-  if (p.prefs) L.push(`Préférences / contraintes : ${p.prefs}.`);
-  L.push(`Régularité des habitudes : ${st.regularity}%. Score moyen du jour : ${st.avgScore}%. Séances de sport : ${st.workouts}.`);
-  if (st.avgMood != null) L.push(`Humeur moyenne : ${st.avgMood.toFixed(1)}/5.`);
-  st.habits.forEach(h => L.push(`Habitude "${h.name}" : ${h.done}/${h.total} jours faits.`));
-  const oub = st.habits.filter(h => h.total && h.done / h.total < 0.4).map(h => h.name);
-  if (oub.length) L.push(`Souvent oubliées : ${oub.join(", ")}.`);
-  const prev = (state.coachReviews || [])[0];
-  if (prev && prev.data && prev.data.prochaines_etapes) L.push(`Étapes recommandées la semaine passée : ${(prev.data.prochaines_etapes || []).join("; ")}.`);
-  return L.join("\n");
-}
-
-/* Appliquer un ajustement proposé (appelé depuis ai.js) */
-function coachApplyAjustement(aj, btn) {
-  if (!aj) return;
-  if (aj.type === "add_habit" && aj.titre) {
-    if (state.habitDefs.some(h => h.name.toLowerCase() === String(aj.titre).toLowerCase())) toast("Déjà dans tes habitudes");
-    else { state.habitDefs.push({ id: "h" + Date.now() + Math.floor(Math.random() * 99), emoji: aj.emoji || "✨", name: aj.titre }); saveState(); renderHabits(); toast("Habitude ajoutée ✨"); }
-  } else if (aj.type === "remove_habit" && aj.titre) {
-    const before = state.habitDefs.length;
-    state.habitDefs = state.habitDefs.filter(h => h.name.toLowerCase() !== String(aj.titre).toLowerCase());
-    saveState(); renderHabits();
-    toast(before > state.habitDefs.length ? "Habitude retirée" : "Idée gardée 💡");
-    if (before === state.habitDefs.length) coachKeepInspiration(aj);
-  } else {
-    coachKeepInspiration(aj); toast("Idée gardée 💡");
-  }
-  if (btn) { const card = btn.closest(".aj-card"); if (card) card.classList.add("aj-done"); }
-}
-function coachKeepInspiration(aj) {
-  state.coachInspirations = state.coachInspirations || [];
-  state.coachInspirations.unshift({ id: "i" + Date.now(), titre: aj.titre || "Idée", detail: aj.detail || aj.pourquoi || "", date: new Date().toISOString() });
-  state.coachInspirations = state.coachInspirations.slice(0, 30);
-  saveState(); renderCoachInspirations();
-}
-
-function saveCoachProfile() {
-  state.coachProfile = state.coachProfile || {};
-  state.coachProfile.objectif = ($("#cpObjectif").value || "").trim();
-  state.coachProfile.prefs = ($("#cpPrefs").value || "").trim();
-  saveState();
-  $("#cpSaved").textContent = "Profil enregistré ✓ ton coach s'adapte à toi 💜";
-  setTimeout(() => { const e = $("#cpSaved"); if (e) e.textContent = ""; }, 2500);
-}
-
-function renderCoach() {
-  const p = state.coachProfile || {};
-  const obj = $("#cpObjectif"); if (obj && document.activeElement !== obj) obj.value = p.objectif || "";
-  const pr = $("#cpPrefs"); if (pr && document.activeElement !== pr) pr.value = p.prefs || "";
-  const tbox = $("#cpTemps");
-  if (tbox) tbox.innerHTML = ["10 min", "20 min", "30 min", "45 min +"].map(o => `<button class="${p.tempsParJour === o ? "active" : ""}" data-temps="${o}">${o}</button>`).join("");
-  renderCoachBanner();
-  renderCoachDashboard();
-  renderCoachInspirations();
-  renderCoachHistory();
-}
-
-function renderCoachBanner() {
-  const b = $("#coachBanner"); if (!b) return;
-  const done = (state.coachReviews || []).some(r => r.week === currentWeekKey());
-  const dow = (new Date().getDay() + 6) % 7;
-  if (!done && dow >= 4) {
-    b.hidden = false;
-    b.innerHTML = `<span>🗓️ <b>Ton bilan de la semaine</b> t'attend — fais le point et adapte ton programme.</span><button class="btn-primary" id="coachBannerBtn">Faire mon bilan</button>`;
-  } else { b.hidden = true; b.innerHTML = ""; }
-}
-
-function renderCoachDashboard() {
-  const box = $("#coachDashboard"); if (!box) return;
-  const st = coachWeekStats(), today = todayKey(), lbls = ["L", "M", "M", "J", "V", "S", "D"];
-  let grid = `<div class="cd-grid"><div class="cd-row cd-head"><span class="cd-name"></span>${st.dates.map((d, i) => `<span class="cd-cell lbl${d === today ? " today" : ""}">${lbls[i]}</span>`).join("")}</div>`;
-  st.habits.forEach(h => {
-    grid += `<div class="cd-row"><span class="cd-name">${h.emoji} ${htmlEsc(h.name)}</span>` + st.dates.map(d => {
-      const done = state.days[d] && state.days[d].habits && state.days[d].habits[h.id];
-      const future = d > today;
-      return `<span class="cd-cell ${future ? "future" : (done ? "on" : "off")}">${done ? "✓" : ""}</span>`;
-    }).join("") + `</div>`;
-  });
-  grid += `</div>`;
-  const obj = (state.coachProfile && state.coachProfile.objectif) || "";
-  box.innerHTML = `<div class="card">
-      <div class="cd-stats">
-        <div class="cd-stat"><b>${st.regularity}%</b><small>régularité (7j)</small></div>
-        <div class="cd-stat"><b>${st.workouts}</b><small>séances</small></div>
-        <div class="cd-stat"><b>${st.avgScore}%</b><small>score moyen</small></div>
-        <div class="cd-stat"><b>${st.avgMood != null ? st.avgMood.toFixed(1) + "/5" : "—"}</b><small>humeur</small></div>
-      </div>
-      <div class="cd-bar"><span style="width:${st.regularity}%"></span></div>
-      ${obj ? `<p class="cd-obj">🎯 Objectif : <b>${htmlEsc(obj)}</b></p>` : `<p class="hint">Renseigne ton objectif dans ton profil coach ci-dessus.</p>`}
-      ${st.habits.length ? grid : `<p class="hint">Ajoute des habitudes (onglet Habitudes) pour voir ta régularité.</p>`}
-    </div>`;
-}
-
-function renderCoachInspirations() {
-  const box = $("#coachInspirations"); if (!box) return;
-  const arr = state.coachInspirations || [];
-  box.innerHTML = arr.length
-    ? arr.map(it => `<div class="insp-card"><div><b>${htmlEsc(it.titre)}</b>${it.detail ? `<p>${htmlEsc(it.detail)}</p>` : ""}</div><button class="habit-del" data-insp-del="${it.id}" title="Retirer">✕</button></div>`).join("")
-    : `<p class="hint">Les idées que tu gardes depuis tes bilans apparaîtront ici.</p>`;
-}
-
-function renderCoachHistory() {
-  const box = $("#coachHistory"); if (!box) return;
-  const arr = state.coachReviews || [];
-  if (!arr.length) { box.innerHTML = `<p class="hint">Tes bilans de semaine s'archiveront ici pour suivre ton évolution.</p>`; return; }
-  box.innerHTML = arr.map(r => {
-    const d = new Date(r.date).toLocaleDateString("fr-FR", { day: "numeric", month: "short" });
-    const resume = (r.data && r.data.resume) || "";
-    const steps = (r.data && r.data.prochaines_etapes) || [];
-    return `<details class="hist-card"><summary><b>${htmlEsc(r.week || "Semaine")}</b> · ${d}</summary>
-      <p>${htmlEsc(resume)}</p>
-      ${steps.length ? `<h5>👉 Prochaines étapes</h5><ul>${steps.map(s => `<li>${htmlEsc(s)}</li>`).join("")}</ul>` : ""}
-    </details>`;
-  }).join("");
-}
-
-/* Wiring Coach */
-(function coachInit() {
-  const save = $("#cpSave"); if (save) save.addEventListener("click", saveCoachProfile);
-  const tbox = $("#cpTemps");
-  if (tbox) tbox.addEventListener("click", e => {
-    const b = e.target.closest("[data-temps]"); if (!b) return;
-    state.coachProfile = state.coachProfile || {};
-    state.coachProfile.tempsParJour = b.getAttribute("data-temps");
-    saveState();
-    // Maj visuelle locale uniquement (ne pas ré-rendre : ça effacerait les champs non enregistrés)
-    tbox.querySelectorAll("button").forEach(x => x.classList.toggle("active", x === b));
-  });
-  const insp = $("#coachInspirations");
-  if (insp) insp.addEventListener("click", e => {
-    const b = e.target.closest("[data-insp-del]"); if (!b) return;
-    const id = b.getAttribute("data-insp-del");
-    state.coachInspirations = (state.coachInspirations || []).filter(x => x.id !== id);
-    saveState(); renderCoachInspirations();
-  });
-  const banner = $("#coachBanner");
-  if (banner) banner.addEventListener("click", e => {
-    if (e.target.closest("#coachBannerBtn")) { const t = $("#coachReviewBtn"); if (t) t.scrollIntoView({ behavior: "smooth", block: "center" }); }
-  });
-  const ask = $("#coachAskBtn");
-  if (ask) ask.addEventListener("click", () => { const c = $("#chatBtn"); if (c) c.click(); });
-})();
-
-function renderAll() {
-  saveState();
-  renderAccueil();
-  renderRoutine();
-  renderHabits();
-  renderTraining();
-  renderMental();
-  renderLook();
-  renderProgres();
-  renderCoach();
-}
-
-/* Reset visuel du champ "enregistré" quand on tape */
-["gratitude", "journalWin"].forEach(id => {
-  const el = $("#" + id);
-  el && el.addEventListener("input", () => { $("#journalSaved").textContent = ""; });
-});
-
-/* ============================================================
-   RAPPELS / NOTIFICATIONS
-   ============================================================ */
-
-function notifPermission() { return ("Notification" in window) ? Notification.permission : "unsupported"; }
-
-function updateNotifState() {
-  const el = $("#notifState");
-  const p = notifPermission();
-  const btn = $("#enableNotifBtn");
-  if (p === "unsupported") { el.textContent = "Ton navigateur ne supporte pas les notifications."; btn.style.display = "none"; }
-  else if (p === "granted") { el.textContent = "✅ Notifications activées. Tes rappels se déclencheront aux heures choisies."; btn.style.display = "none"; }
-  else if (p === "denied") { el.textContent = "❌ Notifications bloquées. Autorise-les dans les réglages du navigateur."; btn.style.display = "block"; }
-  else { el.textContent = "Active les notifications pour recevoir tes rappels quotidiens."; btn.style.display = "block"; }
-}
-
-function fireNotif(title, body) {
-  if (notifPermission() !== "granted") { toast("🔔 " + body); return; }
-  try {
-    if (navigator.serviceWorker && navigator.serviceWorker.ready) {
-      navigator.serviceWorker.ready.then(reg => reg.showNotification(title, { body, vibrate: [80, 40, 80] })).catch(() => new Notification(title, { body }));
-    } else { new Notification(title, { body }); }
-  } catch { toast("🔔 " + body); }
-}
-
-let reminderTimers = [];
-function scheduleReminders() {
-  reminderTimers.forEach(t => clearTimeout(t));
-  reminderTimers = [];
-  if (notifPermission() !== "granted") return;
-  state.reminders.filter(r => r.on).forEach(r => {
-    const [h, m] = r.time.split(":").map(Number);
-    const now = new Date();
-    const next = new Date();
-    next.setHours(h, m, 0, 0);
-    if (next <= now) next.setDate(next.getDate() + 1);
-    const delay = next - now;
-    if (delay > 0 && delay < 26 * 3600e3) {
-      const id = setTimeout(() => { fireNotif("Mogup ✨", r.label); scheduleReminders(); }, delay);
-      reminderTimers.push(id);
-    }
-  });
-}
-
-function renderReminders() {
-  const box = $("#reminderRows");
-  box.innerHTML = "";
-  state.reminders.forEach(r => {
-    const row = document.createElement("div");
-    row.className = "reminder-row" + (r.on ? " on" : "");
-    row.innerHTML = `
-      <div class="rm-line">
-        <input type="time" value="${r.time}" />
-        <button class="rm-toggle ${r.on ? "on" : ""}" title="Activer/désactiver"></button>
-        <button class="rm-del" title="Supprimer">✕</button>
-      </div>
-      <input type="text" class="rm-label" value="${r.label.replace(/"/g, "&quot;")}" placeholder="Message du rappel" />`;
-    const timeEl = row.querySelector('input[type=time]');
-    const labelEl = row.querySelector('input[type=text]');
-    timeEl.addEventListener("change", () => { r.time = timeEl.value; saveState(); scheduleReminders(); });
-    labelEl.addEventListener("change", () => { r.label = labelEl.value; saveState(); });
-    row.querySelector(".rm-toggle").addEventListener("click", () => { r.on = !r.on; saveState(); renderReminders(); scheduleReminders(); });
-    row.querySelector(".rm-del").addEventListener("click", () => { state.reminders = state.reminders.filter(x => x.id !== r.id); saveState(); renderReminders(); scheduleReminders(); });
-    box.appendChild(row);
-  });
-  updateNotifState();
-}
-
-$("#settingsBtn").addEventListener("click", () => { renderReminders(); $("#reminderModal").classList.add("open"); });
-$("#closeReminder").addEventListener("click", () => $("#reminderModal").classList.remove("open"));
-$("#reminderModal").addEventListener("click", e => { if (e.target.id === "reminderModal") $("#reminderModal").classList.remove("open"); });
-
-/* Panneau Paramètres */
-function closeSettings() { $("#settingsOverlay").classList.remove("open"); }
-$("#settingsMenuBtn").addEventListener("click", () => $("#settingsOverlay").classList.add("open"));
-$("#settingsClose").addEventListener("click", closeSettings);
-$("#settingsOverlay").addEventListener("click", e => { if (e.target.id === "settingsOverlay") closeSettings(); });
-// Ouvrir une sous-section referme le panneau (évite les overlays empilés)
-$("#chatBtn").addEventListener("click", closeSettings);
-$("#settingsBtn").addEventListener("click", closeSettings);
-$("#addReminderBtn").addEventListener("click", () => {
-  state.reminders.push({ id: "r" + Date.now(), time: "18:00", label: "Nouveau rappel", on: true });
-  saveState(); renderReminders(); scheduleReminders();
-});
-$("#enableNotifBtn").addEventListener("click", async () => {
-  if (!("Notification" in window)) { toast("Non supporté ici"); return; }
-  const p = await Notification.requestPermission();
-  updateNotifState(); scheduleReminders();
-  if (p === "granted") { toast("Notifications activées 🔔"); fireNotif("Mogup ✨", "C'est parti ! Tu recevras tes rappels ici."); }
-});
-$("#testNotifBtn").addEventListener("click", () => fireNotif("Mogup ✨", "Ceci est un rappel de test. Reste régulier·e 💪"));
-
-/* ============================================================
-   PHOTOS DE PROGRESSION (stockage local séparé)
-   ============================================================ */
-
-const PHOTO_KEY = "glowup.photos.v1";
-function loadPhotos() { try { return JSON.parse(localStorage.getItem(PHOTO_KEY)) || []; } catch { return []; } }
-function savePhotos(p) { try { localStorage.setItem(PHOTO_KEY, JSON.stringify(p)); return true; } catch { return false; } }
-let photos = loadPhotos();
-
-function compressImage(file, maxDim, quality) {
-  return new Promise((resolve, reject) => {
-    const reader = new FileReader();
-    reader.onload = () => {
-      const img = new Image();
-      img.onload = () => {
-        let { width, height } = img;
-        if (width > height && width > maxDim) { height = height * maxDim / width; width = maxDim; }
-        else if (height > maxDim) { width = width * maxDim / height; height = maxDim; }
-        const c = document.createElement("canvas");
-        c.width = width; c.height = height;
-        c.getContext("2d").drawImage(img, 0, 0, width, height);
-        resolve(c.toDataURL("image/jpeg", quality));
-      };
-      img.onerror = reject;
-      img.src = reader.result;
-    };
-    reader.onerror = reject;
-    reader.readAsDataURL(file);
-  });
-}
-
-$("#addPhotoBtn").addEventListener("click", () => $("#photoInput").click());
-$("#photoInput").addEventListener("change", async (e) => {
-  const file = e.target.files[0];
-  if (!file) return;
-  toast("Traitement de la photo…");
-  try {
-    const data = await compressImage(file, 800, 0.72);
-    photos.unshift({ id: "p" + Date.now(), date: todayKey(), data });
-    if (!savePhotos(photos)) {
-      photos.shift();
-      toast("Stockage plein — supprime d'anciennes photos");
-    } else { renderPhotos(); toast("Photo ajoutée 📸"); }
-  } catch { toast("Impossible de lire cette image"); }
-  e.target.value = "";
-});
-
-function renderPhotos() {
-  const g = $("#photoGallery");
-  g.innerHTML = "";
-  if (!photos.length) { g.innerHTML = `<div class="photo-empty">Aucune photo pour l'instant.<br>Ajoute ta première photo « avant » 📸</div>`; return; }
-  photos.forEach(p => {
-    const d = document.createElement("div");
-    d.className = "photo-thumb";
-    const dateFr = new Date(p.date).toLocaleDateString("fr-FR", { day: "2-digit", month: "short", year: "2-digit" });
-    d.innerHTML = `<img src="${p.data}" alt="Progression ${dateFr}"><span class="pt-date">${dateFr}</span>`;
-    d.addEventListener("click", () => openPhotoViewer(p));
-    g.appendChild(d);
-  });
-}
-
-function openPhotoViewer(p) {
-  $("#photoViewerImg").src = p.data;
-  $("#photoViewerDate").textContent = new Date(p.date).toLocaleDateString("fr-FR", { weekday: "long", day: "numeric", month: "long", year: "numeric" });
-  $("#photoViewer").classList.add("open");
-  $("#photoDeleteBtn").onclick = () => {
-    if (confirm("Supprimer cette photo ?")) {
-      photos = photos.filter(x => x.id !== p.id);
-      savePhotos(photos); renderPhotos();
-      $("#photoViewer").classList.remove("open");
-    }
+var state = load();
+function blankState(){
+  return {
+    stage:"welcome",
+    account:null,                 // {pseudo,avatar,createdAt}
+    onboarding:{answers:{}},
+    photos:{front:null,left:null,right:null},
+    analysis:null,                // {aiDone,date,scoreGlobal,potentiel,dureeMois,resume,pointsForts,aspects,ameliorations}
+    plan:[],                      // [{id,emoji,titre,desc}]
+    days:{},                      // {iso:{done:{taskId:true}}}
+    bestStreak:0,
+    reminders:[],
+    progPhotos:[],                // [{id,data,date}]
+    theme:"auto"
   };
 }
-$("#photoViewerClose").addEventListener("click", () => $("#photoViewer").classList.remove("open"));
+function load(){
+  try{ var s=JSON.parse(localStorage.getItem(STORE_KEY)); if(s&&typeof s==="object"){ var b=blankState(); for(var k in b){ if(!(k in s)) s[k]=b[k]; } return s; } }catch(e){}
+  return blankState();
+}
+var saveT=null;
+function save(){ clearTimeout(saveT); saveT=setTimeout(function(){ try{ localStorage.setItem(STORE_KEY,JSON.stringify(state)); }catch(e){ toast("Stockage plein — allège tes photos."); } },120); }
 
-/* ============================================================
-   PONT AVEC LE COACH CAMÉRA (coach.js)
-   ============================================================ */
+/* ---------- Helpers ---------- */
+function $(id){ return document.getElementById(id); }
+function qsa(sel,root){ return Array.prototype.slice.call((root||document).querySelectorAll(sel)); }
+function esc(s){ return String(s==null?"":s).replace(/[&<>"']/g,function(c){return{"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c];}); }
+function todayISO(){ var d=new Date(); return d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"0")+"-"+String(d.getDate()).padStart(2,"0"); }
+function isoShift(iso,delta){ var p=iso.split("-"); var d=new Date(Number(p[0]),Number(p[1])-1,Number(p[2])); d.setDate(d.getDate()+delta); return d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"0")+"-"+String(d.getDate()).padStart(2,"0"); }
+var toastT=null;
+function toast(msg){ var t=$("toast"); if(!t)return; t.textContent=msg; t.classList.add("show"); clearTimeout(toastT); toastT=setTimeout(function(){t.classList.remove("show");},2600); }
+function uid(){ return Date.now().toString(36)+Math.random().toString(36).slice(2,7); }
 
-window.glowupLogReps = function (exo, reps) {
-  const label = exo === "squat" ? "squats" : "pompes";
-  let msg = `${reps} ${label} validés 💪`;
-  if (reps > 0) {
-    const d = day();
-    d.coach = d.coach || { squat: 0, pushup: 0 };
-    d.coach[exo] = (d.coach[exo] || 0) + reps;
-    d.workout = d.workout || (exo === "squat" ? "Bas du corps" : "Haut du corps");
-    state.records = state.records || { squat: 0, pushup: 0 };
-    if (reps > (state.records[exo] || 0)) {
-      state.records[exo] = reps;
-      msg = `🏆 Nouveau record : ${reps} ${label} !`;
-    }
-    saveState();
+/* ---------- Thème ---------- */
+function applyTheme(){
+  var t=state.theme||"auto";
+  if(t==="auto") document.documentElement.removeAttribute("data-theme");
+  else document.documentElement.setAttribute("data-theme",t);
+}
+
+/* ===================================================================
+   NAVIGATION DES ÉTAPES
+   =================================================================== */
+var SCREENS=["scWelcome","scPhotos","scQuiz","scAnalyzing"];
+function hideAllScreens(){ SCREENS.forEach(function(id){ var e=$(id); if(e) e.hidden=true; }); $("app").hidden=true; }
+function showStage(){
+  hideAllScreens();
+  var st=state.stage;
+  if(st==="welcome"){ $("scWelcome").hidden=false; initWelcome(); }
+  else if(st==="photos"){ $("scPhotos").hidden=false; initPhotos(); }
+  else if(st==="quiz"){ $("scQuiz").hidden=false; initQuiz(); }
+  else { $("app").hidden=false; renderApp(); }
+}
+
+/* ===================================================================
+   1. BIENVENUE / COMPTE
+   =================================================================== */
+var wPicked=AVATARS[0];
+function initWelcome(){
+  var wrap=$("wAvatars"); if(wrap && !wrap.childElementCount){
+    AVATARS.forEach(function(a){
+      var b=document.createElement("button"); b.textContent=a;
+      if(a===wPicked) b.classList.add("active");
+      b.onclick=function(){ wPicked=a; qsa("button",wrap).forEach(function(x){x.classList.remove("active");}); b.classList.add("active"); };
+      wrap.appendChild(b);
+    });
   }
-  toast(msg);
-  renderAll();
+}
+$("wStart").onclick=function(){
+  var p=($("wPseudo").value||"").trim();
+  if(p.length<2){ toast("Choisis un pseudo (2 lettres min)"); $("wPseudo").focus(); return; }
+  state.account={pseudo:p,avatar:wPicked,createdAt:Date.now()};
+  state.stage="photos"; save(); showStage();
 };
 
-/* ============================================================
-   MENSURATIONS & COURBE DE POIDS
-   ============================================================ */
+/* ===================================================================
+   2. PHOTOS
+   =================================================================== */
+var pendingSlot=null;
+function initPhotos(){
+  qsa(".photo-slot",$("scPhotos")).forEach(function(slot){
+    var key=slot.getAttribute("data-slot");
+    var img=slot.querySelector("img");
+    if(state.photos[key]){ img.src=state.photos[key]; img.hidden=false; slot.classList.add("filled"); }
+    else { img.hidden=true; slot.classList.remove("filled"); }
+    slot.onclick=function(){ pendingSlot=key; $("photoFile").value=""; $("photoFile").click(); };
+  });
+  updatePhotoNext();
+}
+function updatePhotoNext(){ $("phNext").disabled = !(state.photos.front||state.photos.left||state.photos.right); }
+$("photoFile").onchange=function(e){
+  var f=e.target.files&&e.target.files[0]; if(!f||!pendingSlot) return;
+  downscale(f,640,function(data){
+    state.photos[pendingSlot]=data; save();
+    var slot=$("scPhotos").querySelector('.photo-slot[data-slot="'+pendingSlot+'"]');
+    var img=slot.querySelector("img"); img.src=data; img.hidden=false; slot.classList.add("filled");
+    updatePhotoNext();
+  });
+};
+$("phSkip").onclick=function(){ state.stage="quiz"; save(); showStage(); };
+$("phNext").onclick=function(){ state.stage="quiz"; save(); showStage(); };
 
-function imcCategory(imc) {
-  if (imc < 18.5) return { t: "Maigreur", c: "var(--warn)" };
-  if (imc < 25) return { t: "Normal", c: "var(--good)" };
-  if (imc < 30) return { t: "Surpoids", c: "var(--warn)" };
-  return { t: "Obésité", c: "var(--bad)" };
+function downscale(file,maxDim,cb){
+  var r=new FileReader();
+  r.onload=function(){
+    var img=new Image();
+    img.onload=function(){
+      var w=img.width,h=img.height,scale=Math.min(1,maxDim/Math.max(w,h));
+      var c=document.createElement("canvas"); c.width=Math.round(w*scale); c.height=Math.round(h*scale);
+      c.getContext("2d").drawImage(img,0,0,c.width,c.height);
+      cb(c.toDataURL("image/jpeg",0.82));
+    };
+    img.onerror=function(){ toast("Image illisible"); };
+    img.src=r.result;
+  };
+  r.onerror=function(){ toast("Lecture impossible"); };
+  r.readAsDataURL(file);
 }
 
-function renderMeasures() {
-  const head = $("#measureHead");
-  const ms = state.measures.slice().sort((a, b) => a.date < b.date ? -1 : 1);
-  const last = ms[ms.length - 1];
-  const first = ms[0];
-  head.innerHTML = "";
-  if (!last) {
-    head.innerHTML = `<div class="photo-empty" style="width:100%">Aucune mesure. Ajoute ton poids pour suivre ton évolution 📉</div>`;
+/* ===================================================================
+   3. QUESTIONNAIRE
+   =================================================================== */
+var qIndex=0;
+function initQuiz(){ qIndex=0; renderQuestion(); }
+function renderQuestion(){
+  var q=QUESTIONS[qIndex];
+  $("quizBar").style.width=Math.round((qIndex)/(QUESTIONS.length-1)*100)+"%";
+  $("qEmoji").textContent=q.emoji;
+  $("qTitle").textContent=q.title;
+  $("qHint").textContent=q.hint||"";
+  $("qHint").style.display=q.hint?"":"none";
+  var opts=$("qOptions"), txt=$("qText");
+  opts.innerHTML="";
+  if(q.type==="text"){
+    opts.hidden=true; txt.hidden=false; txt.value=state.onboarding.answers[q.key]||"";
+    $("qNext").textContent="Terminer ✨";
   } else {
-    const cards = [];
-    cards.push(`<div class="mh"><b>${last.poids ?? "—"}</b><span>poids (kg)</span></div>`);
-    if (first && last.poids != null && first.poids != null && first !== last) {
-      const diff = +(last.poids - first.poids).toFixed(1);
-      const cls = diff > 0 ? "up" : diff < 0 ? "down" : "";
-      cards.push(`<div class="mh"><b class="${cls}">${diff > 0 ? "+" : ""}${diff}</b><span>depuis le début</span></div>`);
-    }
-    const h = state.profile.height;
-    if (h && last.poids != null) {
-      const imc = last.poids / Math.pow(h / 100, 2);
-      const cat = imcCategory(imc);
-      cards.push(`<div class="mh"><b>${imc.toFixed(1)}</b><span>IMC</span><span class="imc-tag" style="background:${cat.c};color:#0e0e12">${cat.t}</span></div>`);
-    }
-    if (last.waist != null) cards.push(`<div class="mh"><b>${last.waist}</b><span>tour taille (cm)</span></div>`);
-    if (last.bras != null) cards.push(`<div class="mh"><b>${last.bras}</b><span>tour bras (cm)</span></div>`);
-    head.innerHTML = cards.join("");
-  }
-  drawWeightChart(ms.filter(m => m.poids != null));
-}
-
-function drawWeightChart(pts) {
-  const el = $("#weightChart");
-  if (pts.length < 2) {
-    el.innerHTML = `<div class="photo-empty" style="border:none;padding:14px 0">Ajoute au moins 2 mesures de poids pour voir ta courbe.</div>`;
-    return;
-  }
-  const w = 320, h = 130, pad = 22;
-  const vals = pts.map(p => p.poids);
-  const min = Math.min(...vals), max = Math.max(...vals), range = (max - min) || 1;
-  const x = i => pad + (i / (pts.length - 1)) * (w - 2 * pad);
-  const y = v => pad + (1 - (v - min) / range) * (h - 2 * pad);
-  const line = pts.map((p, i) => `${i ? "L" : "M"}${x(i).toFixed(1)} ${y(p.poids).toFixed(1)}`).join(" ");
-  const area = `${line} L${x(pts.length - 1).toFixed(1)} ${h - pad} L${x(0).toFixed(1)} ${h - pad} Z`;
-  const dots = pts.map((p, i) => `<circle cx="${x(i).toFixed(1)}" cy="${y(p.poids).toFixed(1)}" r="3"/>`).join("");
-  const dLabel = (iso) => { const d = new Date(iso); return `${d.getDate()}/${d.getMonth() + 1}`; };
-  el.innerHTML = `<svg viewBox="0 0 ${w} ${h}" preserveAspectRatio="none" role="img" aria-label="Courbe de poids">
-    <defs><linearGradient id="wgrad" x1="0" x2="1"><stop offset="0" stop-color="#b98cff"/><stop offset="1" stop-color="#ff9ec7"/></linearGradient></defs>
-    <path class="wc-area" d="${area}"/>
-    <path class="wc-line" d="${line}"/>
-    ${dots}
-    <text x="${pad}" y="12">${max} kg</text>
-    <text x="${pad}" y="${h - 6}">${min} kg</text>
-    <text x="${w - pad}" y="${h - 6}" text-anchor="end">${dLabel(pts[pts.length - 1].date)}</text>
-    <text x="${pad}" y="${h - 6}" dx="34">${dLabel(pts[0].date)}</text>
-  </svg>`;
-}
-
-$("#addMeasureBtn").addEventListener("click", () => {
-  const last = state.measures.slice().sort((a, b) => a.date < b.date ? -1 : 1).pop();
-  $("#mPoids").value = last && last.poids != null ? last.poids : "";
-  $("#mTaille").value = state.profile.height || "";
-  $("#mWaist").value = last && last.waist != null ? last.waist : "";
-  $("#mBras").value = last && last.bras != null ? last.bras : "";
-  $("#measureModal").classList.add("open");
-});
-$("#cancelMeasure").addEventListener("click", () => $("#measureModal").classList.remove("open"));
-$("#measureModal").addEventListener("click", e => { if (e.target.id === "measureModal") $("#measureModal").classList.remove("open"); });
-$("#confirmMeasure").addEventListener("click", () => {
-  const num = (id) => { const v = parseFloat($(id).value.replace(",", ".")); return isNaN(v) ? null : v; };
-  const poids = num("#mPoids"), taille = num("#mTaille"), waist = num("#mWaist"), bras = num("#mBras");
-  if (poids == null && waist == null && bras == null) { toast("Entre au moins une valeur"); return; }
-  if (taille != null) state.profile.height = taille;
-  const key = todayKey();
-  const existing = state.measures.find(m => m.date === key);
-  if (existing) { if (poids != null) existing.poids = poids; if (waist != null) existing.waist = waist; if (bras != null) existing.bras = bras; }
-  else state.measures.push({ id: "m" + Date.now(), date: key, poids, waist, bras });
-  saveState(); $("#measureModal").classList.remove("open"); renderMeasures(); renderBadges();
-  toast("Mesure enregistrée 📏");
-});
-
-/* ============================================================
-   BADGES DE MOTIVATION
-   ============================================================ */
-
-function computeBadges() {
-  const days = state.days;
-  const activeDays = Object.keys(days).filter(k => dayScore(k) >= 40).length;
-  const workouts = Object.values(days).filter(d => d.workout).length;
-  const journalN = Object.values(days).filter(d => (d.gratitude && d.gratitude.trim()) || (d.win && d.win.trim())).length;
-  const perfectDay = Object.keys(days).some(k => dayScore(k) === 100);
-  const totPush = sumCoach("pushup"), totSquat = sumCoach("squat");
-  const skinDays = Object.values(days).filter(d => d.skin && d.skin.rating).length;
-  return [
-    { e: "🌱", n: "Premier pas", d: "1er jour actif", got: activeDays >= 1 },
-    { e: "🔥", n: "Série de 7", d: "7 jours d'affilée", got: (state.bestStreak || 0) >= 7 },
-    { e: "⚡", n: "Série de 30", d: "30 jours d'affilée", got: (state.bestStreak || 0) >= 30 },
-    { e: "🏋️", n: "Sportif·ve", d: "10 séances", got: workouts >= 10 },
-    { e: "💪", n: "100 pompes", d: "cumulées", got: totPush >= 100 },
-    { e: "🦵", n: "100 squats", d: "cumulés", got: totSquat >= 100 },
-    { e: "📸", n: "Avant/après", d: "1re photo", got: (typeof photos !== "undefined" ? photos.length : 0) >= 1 },
-    { e: "📝", n: "Introspection", d: "7 entrées journal", got: journalN >= 7 },
-    { e: "⭐", n: "Journée parfaite", d: "100% un jour", got: perfectDay },
-    { e: "🧖", n: "Skincare", d: "peau notée 7j", got: skinDays >= 7 },
-    { e: "📏", n: "Mesuré·e", d: "3 mesures", got: state.measures.length >= 3 },
-    { e: "🏅", n: "Discipliné·e", d: "30 jours actifs", got: activeDays >= 30 },
-  ];
-}
-
-function renderBadges() {
-  const grid = $("#badgeGrid");
-  const badges = computeBadges();
-  grid.innerHTML = "";
-  badges.forEach(b => {
-    const el = document.createElement("div");
-    el.className = "badge" + (b.got ? " got" : "");
-    el.innerHTML = `<span class="b-emoji">${b.e}</span><span class="b-name">${b.n}</span><span class="b-desc">${b.d}</span>`;
-    grid.appendChild(el);
-  });
-  // Nouveau badge débloqué ?
-  badges.filter(b => b.got && !state.badgesSeen.includes(b.n)).forEach(b => {
-    state.badgesSeen.push(b.n);
-    setTimeout(() => toast(`🏅 Badge débloqué : ${b.n} !`), 300);
-  });
-  saveState();
-}
-
-/* ============================================================
-   SUIVI PEAU + PHOTOS PEAU
-   ============================================================ */
-
-function renderSkin() {
-  const sp = $("#skinPicker");
-  sp.innerHTML = "";
-  const cur = day().skin || {};
-  SKIN_LEVELS.forEach(s => {
-    const b = document.createElement("button");
-    b.className = "skin-btn" + (cur.rating === s.v ? " sel" : "");
-    b.innerHTML = `${s.e}<small>${s.l}</small>`;
-    b.addEventListener("click", () => {
-      day().skin = { rating: s.v, note: (day().skin && day().skin.note) || "" };
-      saveState(); renderSkin(); renderBadges();
-    });
-    sp.appendChild(b);
-  });
-  $("#skinNote").value = cur.note || "";
-}
-$("#saveSkinBtn").addEventListener("click", () => {
-  const cur = day().skin || {};
-  day().skin = { rating: cur.rating || null, note: $("#skinNote").value };
-  saveState();
-  $("#skinSaved").textContent = "Enregistré ✓";
-  toast("État de la peau enregistré 🧖");
-});
-$("#skinNote") && $("#skinNote").addEventListener("input", () => { $("#skinSaved").textContent = ""; });
-
-const SKINPHOTO_KEY = "glowup.skinphotos.v1";
-function loadSkinPhotos() { try { return JSON.parse(localStorage.getItem(SKINPHOTO_KEY)) || []; } catch { return []; } }
-function saveSkinPhotos(p) { try { localStorage.setItem(SKINPHOTO_KEY, JSON.stringify(p)); return true; } catch { return false; } }
-let skinPhotos = loadSkinPhotos();
-
-$("#addSkinPhotoBtn").addEventListener("click", () => $("#skinPhotoInput").click());
-$("#skinPhotoInput").addEventListener("change", async (e) => {
-  const file = e.target.files[0];
-  if (!file) return;
-  toast("Traitement…");
-  try {
-    const data = await compressImage(file, 800, 0.72);
-    skinPhotos.unshift({ id: "sp" + Date.now(), date: todayKey(), data });
-    if (!saveSkinPhotos(skinPhotos)) { skinPhotos.shift(); toast("Stockage plein"); }
-    else { renderSkinPhotos(); toast("Photo peau ajoutée 📷"); }
-  } catch { toast("Image illisible"); }
-  e.target.value = "";
-});
-function renderSkinPhotos() {
-  const g = $("#skinGallery");
-  g.innerHTML = "";
-  if (!skinPhotos.length) { g.innerHTML = `<div class="photo-empty">Aucune photo peau.</div>`; return; }
-  skinPhotos.forEach(p => {
-    const d = document.createElement("div");
-    d.className = "photo-thumb";
-    const dateFr = new Date(p.date).toLocaleDateString("fr-FR", { day: "2-digit", month: "short", year: "2-digit" });
-    d.innerHTML = `<img src="${p.data}" alt="Peau ${dateFr}"><span class="pt-date">${dateFr}</span>`;
-    d.addEventListener("click", () => {
-      $("#photoViewerImg").src = p.data;
-      $("#photoViewerDate").textContent = new Date(p.date).toLocaleDateString("fr-FR", { weekday: "long", day: "numeric", month: "long", year: "numeric" });
-      $("#photoViewer").classList.add("open");
-      $("#photoDeleteBtn").onclick = () => {
-        if (confirm("Supprimer cette photo ?")) {
-          skinPhotos = skinPhotos.filter(x => x.id !== p.id);
-          saveSkinPhotos(skinPhotos); renderSkinPhotos();
-          $("#photoViewer").classList.remove("open");
-        }
+    opts.hidden=false; txt.hidden=true;
+    q.options.forEach(function(o){
+      var b=document.createElement("button");
+      b.innerHTML='<span class="qo-emoji">'+esc(o[1])+'</span>'+esc(o[0]);
+      if(state.onboarding.answers[q.key]===o[0]) b.classList.add("active");
+      b.onclick=function(){
+        state.onboarding.answers[q.key]=o[0]; save();
+        qsa("button",opts).forEach(function(x){x.classList.remove("active");});
+        b.classList.add("active");
+        setTimeout(nextQuestion,160);
       };
+      opts.appendChild(b);
     });
-    g.appendChild(d);
-  });
+    $("qNext").textContent = qIndex===QUESTIONS.length-1 ? "Terminer ✨" : "Suivant →";
+  }
+  $("qBack").style.visibility = qIndex===0 ? "hidden" : "visible";
+}
+function nextQuestion(){
+  var q=QUESTIONS[qIndex];
+  if(q.type==="text"){ state.onboarding.answers[q.key]=($("qText").value||"").trim(); save(); }
+  if(qIndex>=QUESTIONS.length-1){ finishQuiz(); return; }
+  qIndex++; renderQuestion();
+}
+$("qNext").onclick=nextQuestion;
+$("qBack").onclick=function(){ if(qIndex>0){ qIndex--; renderQuestion(); } };
+function finishQuiz(){
+  $("quizBar").style.width="100%";
+  runAnalysis(true);
 }
 
-/* ============================================================
-   SOINS & FRÉQUENCES
-   ============================================================ */
+/* ===================================================================
+   4. ANALYSE (IA Gemini, sinon plan local)
+   =================================================================== */
+function runAnalysis(fromOnboarding){
+  if(fromOnboarding){ hideAllScreens(); $("scAnalyzing").hidden=false; }
+  var hasPhotos = !!(state.photos.front||state.photos.left||state.photos.right);
+  var key = localStorage.getItem(KEY_GEMINI);
+  animateScan();
 
-function daysBetween(a, b) { return Math.round((a - b) / 864e5); }
-function renderCare() {
-  const el = $("#careList");
-  el.innerHTML = "";
-  const today = new Date(todayKey());
-  state.careTasks.forEach(c => {
-    let subTxt, subCls;
-    if (!c.last) { subTxt = "Jamais fait — à planifier"; subCls = "soon"; }
-    else {
-      const since = daysBetween(today, new Date(c.last));
-      const left = c.every - since;
-      if (left > 1) { subTxt = `Prochain dans ${left} j · tous les ${c.every} j`; subCls = "ok"; }
-      else if (left >= 0) { subTxt = left === 0 ? "À faire aujourd'hui" : "À faire demain"; subCls = "soon"; }
-      else { subTxt = `En retard de ${-left} j`; subCls = "late"; }
-    }
-    const row = document.createElement("div");
-    row.className = "care";
-    row.innerHTML = `
-      <span class="care-emoji">${c.emoji}</span>
-      <div class="care-info"><div class="care-name">${c.name}</div><div class="care-sub ${subCls}">${subTxt}</div></div>
-      <button class="care-do">Fait ✓</button>
-      <button class="care-del" title="Supprimer">✕</button>`;
-    row.querySelector(".care-do").addEventListener("click", () => { c.last = todayKey(); saveState(); renderCare(); toast(`${c.name} : c'est noté ✓`); });
-    row.querySelector(".care-del").addEventListener("click", () => {
-      if (confirm(`Supprimer « ${c.name} » ?`)) { state.careTasks = state.careTasks.filter(x => x.id !== c.id); saveState(); renderCare(); }
+  if(key && hasPhotos){
+    geminiAnalyze().then(function(res){
+      applyAnalysis(res,true);
+      finishAnalysis(fromOnboarding,"Analyse terminée ✨");
+    }).catch(function(err){
+      console.warn("IA:",err);
+      applyAnalysis(localAnalysis(),false);
+      finishAnalysis(fromOnboarding, key ? "IA indisponible — plan local activé" : "Plan local activé");
     });
-    el.appendChild(row);
-  });
-}
-
-let selectedCareEmoji = CARE_EMOJIS[0];
-$("#addCareBtn").addEventListener("click", () => {
-  $("#careName").value = ""; $("#careEvery").value = "";
-  selectedCareEmoji = CARE_EMOJIS[0];
-  const box = $("#careEmojis");
-  box.innerHTML = "";
-  CARE_EMOJIS.forEach(e => {
-    const b = document.createElement("button");
-    b.textContent = e;
-    if (e === selectedCareEmoji) b.classList.add("sel");
-    b.addEventListener("click", () => { selectedCareEmoji = e; $$("#careEmojis button").forEach(x => x.classList.remove("sel")); b.classList.add("sel"); });
-    box.appendChild(b);
-  });
-  $("#careModal").classList.add("open");
-});
-$("#cancelCare").addEventListener("click", () => $("#careModal").classList.remove("open"));
-$("#careModal").addEventListener("click", e => { if (e.target.id === "careModal") $("#careModal").classList.remove("open"); });
-$("#confirmCare").addEventListener("click", () => {
-  const name = $("#careName").value.trim();
-  const every = parseInt($("#careEvery").value, 10);
-  if (!name) { toast("Donne un nom au soin"); return; }
-  if (!every || every < 1) { toast("Indique une fréquence en jours"); return; }
-  state.careTasks.push({ id: "c" + Date.now(), emoji: selectedCareEmoji, name, every, last: null });
-  saveState(); $("#careModal").classList.remove("open"); renderCare(); toast("Soin ajouté 🗓️");
-});
-
-/* ============================================================
-   RAPPELS PEAU INTELLIGENTS (ajout rapide)
-   ============================================================ */
-
-function renderSmartReminders() {
-  const box = $("#smartReminders");
-  box.innerHTML = "";
-  SMART_REMINDERS.forEach(sr => {
-    const added = state.reminders.some(r => r.label === sr.label);
-    const chip = document.createElement("button");
-    chip.className = "smart-chip" + (added ? " added" : "");
-    chip.textContent = (added ? "✓ " : "+ ") + sr.label;
-    chip.addEventListener("click", () => {
-      if (state.reminders.some(r => r.label === sr.label)) {
-        state.reminders = state.reminders.filter(r => r.label !== sr.label);
-        toast("Rappel retiré");
-      } else {
-        state.reminders.push({ id: "r" + Date.now(), time: sr.time, label: sr.label, on: true });
-        toast("Rappel ajouté 🔔 (" + sr.time + ")");
-      }
-      saveState(); renderSmartReminders(); scheduleReminders();
-    });
-    box.appendChild(chip);
-  });
-}
-
-/* ============================================================
-   MINUTEUR D'ENTRAÎNEMENT (simple + HIIT)
-   ============================================================ */
-
-let timerMode = "simple";
-let simpleDur = 30;
-const TIMER_PRESETS = [20, 30, 45, 60, 90];
-let timerInterval = null, timerPhases = [], timerIdx = 0, timerLeft = 0, timerRunning = false;
-
-function beep(freq = 880, dur = 0.15, type = "sine") {
-  try {
-    const Ctx = window.AudioContext || window.webkitAudioContext;
-    if (!Ctx) return;
-    beep._ctx = beep._ctx || new Ctx();
-    const ctx = beep._ctx;
-    const o = ctx.createOscillator(), g = ctx.createGain();
-    o.type = type; o.frequency.value = freq;
-    o.connect(g); g.connect(ctx.destination);
-    g.gain.setValueAtTime(0.001, ctx.currentTime);
-    g.gain.exponentialRampToValueAtTime(0.4, ctx.currentTime + 0.01);
-    g.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + dur);
-    o.start(); o.stop(ctx.currentTime + dur);
-  } catch {}
-}
-function fmtTime(s) { const m = Math.floor(s / 60), r = s % 60; return `${String(m).padStart(2, "0")}:${String(r).padStart(2, "0")}`; }
-
-function renderTimerUI() {
-  const seg = $("#timerMode");
-  seg.innerHTML = "";
-  [["simple", "Minuteur simple"], ["hiit", "HIIT / intervalles"]].forEach(([k, l]) => {
-    const b = document.createElement("button");
-    b.textContent = l;
-    if (k === timerMode) b.classList.add("active");
-    b.addEventListener("click", () => { if (timerRunning) resetTimer(); timerMode = k; renderTimerUI(); });
-    seg.appendChild(b);
-  });
-  const presets = $("#timerPresets"), hiit = $("#timerHiit");
-  if (timerMode === "simple") {
-    presets.style.display = "flex"; hiit.classList.remove("show");
-    presets.innerHTML = "";
-    TIMER_PRESETS.forEach(s => {
-      const b = document.createElement("button");
-      b.textContent = s + "s";
-      if (s === simpleDur) b.classList.add("sel");
-      b.addEventListener("click", () => { if (timerRunning) resetTimer(); simpleDur = s; renderTimerUI(); });
-      presets.appendChild(b);
-    });
-    if (!timerRunning) { $("#timerDisplay").textContent = fmtTime(simpleDur); $("#timerPhase").textContent = "Prêt·e"; $("#timerDisplay").className = "timer-display"; }
   } else {
-    presets.style.display = "none"; hiit.classList.add("show");
-    if (!timerRunning) { $("#timerDisplay").textContent = "00:00"; $("#timerPhase").textContent = "Prêt·e"; $("#timerDisplay").className = "timer-display"; }
+    // pas de clé ou pas de photo → plan local
+    setTimeout(function(){
+      applyAnalysis(localAnalysis(),false);
+      finishAnalysis(fromOnboarding, hasPhotos ? "Ajoute ta clé IA (Profil) pour le score photo" : "Plan prêt ✨");
+    }, 1400);
   }
 }
-
-function buildPhases() {
-  if (timerMode === "simple") return [{ type: "work", label: "En cours 💪", dur: simpleDur }];
-  const work = Math.max(5, parseInt($("#hiitWork").value, 10) || 30);
-  const rest = Math.max(0, parseInt($("#hiitRest").value, 10) || 0);
-  const rounds = Math.max(1, parseInt($("#hiitRounds").value, 10) || 1);
-  const ph = [{ type: "prep", label: "Prépare-toi…", dur: 5 }];
-  for (let i = 1; i <= rounds; i++) {
-    ph.push({ type: "work", label: `Effort — tour ${i}/${rounds} 🔥`, dur: work });
-    if (rest > 0 && i < rounds) ph.push({ type: "rest", label: `Repos — tour ${i}/${rounds} 😮‍💨`, dur: rest });
-  }
-  return ph;
+var scanTimer=null;
+function animateScan(){
+  var faces=["🙂","😎","🧐","✨","🗿"], steps=["Lecture de tes traits…","Analyse de la peau…","Mesure des proportions…","Évaluation du potentiel…","Construction de ton plan…"];
+  var i=0; clearInterval(scanTimer);
+  scanTimer=setInterval(function(){ i=(i+1)%steps.length; if($("scanFace"))$("scanFace").textContent=faces[i]; if($("scanStep"))$("scanStep").textContent=steps[i]; },900);
+}
+function finishAnalysis(fromOnboarding,msg){
+  clearInterval(scanTimer);
+  state.stage="app"; save();
+  showStage();
+  switchTab("analyse");
+  toast(msg);
 }
 
-function startTimer() {
-  if (timerRunning) { pauseTimer(); return; }
-  if (!timerPhases.length || timerIdx >= timerPhases.length) { timerPhases = buildPhases(); timerIdx = 0; timerLeft = timerPhases[0].dur; }
-  timerRunning = true;
-  $("#timerStart").textContent = "⏸ Pause";
-  beep(880, 0.12);
-  tickShow();
-  timerInterval = setInterval(() => {
-    timerLeft--;
-    if (timerLeft <= 0) {
-      timerIdx++;
-      if (timerIdx >= timerPhases.length) { finishTimer(); return; }
-      timerLeft = timerPhases[timerIdx].dur;
-      const t = timerPhases[timerIdx].type;
-      beep(t === "work" ? 988 : t === "rest" ? 660 : 880, 0.15);
-    } else if (timerLeft <= 3) { beep(1200, 0.08); }
-    tickShow();
-  }, 1000);
-}
-function tickShow() {
-  const ph = timerPhases[timerIdx];
-  $("#timerDisplay").textContent = fmtTime(timerLeft);
-  $("#timerDisplay").className = "timer-display " + ph.type;
-  $("#timerPhase").textContent = ph.label;
-}
-function pauseTimer() { timerRunning = false; clearInterval(timerInterval); $("#timerStart").textContent = "▶ Reprendre"; }
-function finishTimer() {
-  clearInterval(timerInterval); timerRunning = false;
-  timerPhases = []; timerIdx = 0;
-  beep(1320, 0.18); setTimeout(() => beep(1320, 0.18), 220); setTimeout(() => beep(1600, 0.3), 440);
-  $("#timerDisplay").textContent = "00:00"; $("#timerDisplay").className = "timer-display";
-  $("#timerPhase").textContent = "Terminé ! 🎉"; $("#timerStart").textContent = "▶ Démarrer";
-  toast("Minuteur terminé 🎉");
-  if (navigator.vibrate) navigator.vibrate([120, 60, 120]);
-}
-function resetTimer() {
-  clearInterval(timerInterval); timerRunning = false;
-  timerPhases = []; timerIdx = 0;
-  $("#timerStart").textContent = "▶ Démarrer";
-  renderTimerUI();
-}
-$("#timerStart").addEventListener("click", startTimer);
-$("#timerReset").addEventListener("click", resetTimer);
-
-/* ============================================================
-   EXPORT / IMPORT DES DONNÉES
-   ============================================================ */
-
-function exportData() {
-  const payload = {
-    app: "Mogup", version: 1, exportedAt: new Date().toISOString(),
-    state: localStorage.getItem(STORE_KEY),
-    photos: localStorage.getItem(PHOTO_KEY),
-    skinPhotos: localStorage.getItem(SKINPHOTO_KEY),
+function applyAnalysis(res,aiDone){
+  res=res||{};
+  var aspects=Array.isArray(res.aspects)?res.aspects:[];
+  var ameliorations=Array.isArray(res.ameliorations)?res.ameliorations:[];
+  state.analysis={
+    aiDone:!!aiDone,
+    date:Date.now(),
+    scoreGlobal: clampScore(res.scoreGlobal),
+    potentiel: clampScore(res.potentiel),
+    dureeMois: Math.max(1,Math.round(Number(res.dureeMois)||defaultMonths())),
+    resume: res.resume||"",
+    pointsForts: Array.isArray(res.pointsForts)?res.pointsForts:[],
+    aspects: aspects,
+    ameliorations: ameliorations
   };
-  try {
-    const blob = new Blob([JSON.stringify(payload)], { type: "application/json" });
-    const url = URL.createObjectURL(blob);
-    const a = document.createElement("a");
-    a.href = url; a.download = `mogup-sauvegarde-${todayKey()}.json`;
-    document.body.appendChild(a); a.click(); a.remove();
-    setTimeout(() => URL.revokeObjectURL(url), 1500);
-    toast("Sauvegarde exportée 💾");
-  } catch { toast("Export impossible sur ce navigateur"); }
+  // Plan : IA si fourni, sinon local
+  var plan=Array.isArray(res.planQuotidien)&&res.planQuotidien.length?res.planQuotidien:localPlan();
+  state.plan=plan.map(function(t){ return {id:uid(),emoji:t.emoji||"✅",titre:t.titre||"Tâche",desc:t.desc||""}; });
+  save();
 }
-$("#exportBtn").addEventListener("click", exportData);
-$("#importBtn").addEventListener("click", () => $("#importInput").click());
-$("#importInput").addEventListener("change", (e) => {
-  const file = e.target.files[0];
-  if (!file) return;
-  const reader = new FileReader();
-  reader.onload = () => {
-    try {
-      const data = JSON.parse(reader.result);
-      if ((data.app !== "Mogup" && data.app !== "GlowUp") || !data.state) { toast("Fichier Mogup invalide"); return; }
-      if (!confirm("Importer cette sauvegarde ? Tes données actuelles seront remplacées.")) return;
-      localStorage.setItem(STORE_KEY, data.state);
-      if (data.photos) localStorage.setItem(PHOTO_KEY, data.photos); else localStorage.removeItem(PHOTO_KEY);
-      if (data.skinPhotos) localStorage.setItem(SKINPHOTO_KEY, data.skinPhotos); else localStorage.removeItem(SKINPHOTO_KEY);
-      state = loadState();
-      photos = loadPhotos();
-      skinPhotos = loadSkinPhotos();
-      resetTimer();
-      updateNotifState(); scheduleReminders();
-      renderAll();
-      toast("Sauvegarde importée ✓");
-    } catch { toast("Fichier illisible"); }
-  };
-  reader.readAsText(file);
-  e.target.value = "";
-});
+function clampScore(v){ if(v===null||v===undefined||v==="")return null; v=Number(v); if(isNaN(v))return null; return Math.max(1,Math.min(10,Math.round(v*10)/10)); }
+function defaultMonths(){
+  var a=state.onboarding.answers||{};
+  if(a.sport==="5×+ / semaine") return 3;
+  if(a.sport==="Jamais") return 8;
+  return 5;
+}
 
-/* ============================================================
-   CARTE STATS PARTAGEABLE (image)
-   ============================================================ */
-
-function shareStatsCard() {
-  const W = 1080, H = 1080;
-  const c = document.createElement("canvas");
-  c.width = W; c.height = H;
-  const x = c.getContext("2d");
-  // Fond dégradé
-  const g = x.createLinearGradient(0, 0, W, H);
-  g.addColorStop(0, "#2fe0c8"); g.addColorStop(0.5, "#7c5cff"); g.addColorStop(1, "#ff5ca8");
-  x.fillStyle = g; x.fillRect(0, 0, W, H);
-  // Carte intérieure sombre
-  const pad = 70, r = 48;
-  const rr = (X, Y, w, h, rad) => { x.beginPath(); x.moveTo(X + rad, Y); x.arcTo(X + w, Y, X + w, Y + h, rad); x.arcTo(X + w, Y + h, X, Y + h, rad); x.arcTo(X, Y + h, X, Y, rad); x.arcTo(X, Y, X + w, Y, rad); x.closePath(); };
-  x.fillStyle = "rgba(10,11,17,0.92)";
-  rr(pad, pad, W - 2 * pad, H - 2 * pad, r); x.fill();
-
-  x.textAlign = "center";
-  const titleGrad = x.createLinearGradient(W / 2 - 220, 0, W / 2 + 220, 0);
-  titleGrad.addColorStop(0, "#2fe0c8"); titleGrad.addColorStop(0.5, "#b9a5ff"); titleGrad.addColorStop(1, "#ff5ca8");
-  x.fillStyle = titleGrad;
-  x.font = "900 82px -apple-system, Segoe UI, Roboto, sans-serif";
-  x.fillText("Mogup ✦", W / 2, 230);
-  x.fillStyle = "#a0a0b2"; x.font = "500 34px -apple-system, Segoe UI, Roboto, sans-serif";
-  x.fillText("Mon bilan — " + new Date().toLocaleDateString("fr-FR", { day: "numeric", month: "long", year: "numeric" }), W / 2, 290);
-
-  const streak = computeStreak();
-  const workouts = Object.values(state.days).filter(d => d.workout).length;
-  const tiles = [
-    ["🔥 " + streak, "jours de série"],
-    [dayScore(todayKey()) + "%", "score du jour"],
-    ["" + sumCoach("pushup"), "pompes cumulées"],
-    ["" + sumCoach("squat"), "squats cumulés"],
-    ["" + workouts, "séances totales"],
-    ["🏆 " + (state.bestStreak || 0), "meilleure série"],
-  ];
-  const cols = 2, tw = 400, th = 168, gap = 34;
-  const startX = (W - (cols * tw + gap)) / 2, startY = 360;
-  tiles.forEach((t, i) => {
-    const cx = startX + (i % cols) * (tw + gap);
-    const cy = startY + Math.floor(i / cols) * (th + gap);
-    x.fillStyle = "rgba(255,255,255,0.06)"; rr(cx, cy, tw, th, 28); x.fill();
-    const tg = x.createLinearGradient(cx, cy, cx + tw, cy);
-    tg.addColorStop(0, "#5ad9c8"); tg.addColorStop(0.5, "#9b86ff"); tg.addColorStop(1, "#ff7ab8");
-    x.fillStyle = tg; x.textAlign = "center";
-    x.font = "900 72px -apple-system, Segoe UI, Roboto, sans-serif";
-    x.fillText(t[0], cx + tw / 2, cy + 92);
-    x.fillStyle = "#a0a0b2"; x.font = "500 30px -apple-system, Segoe UI, Roboto, sans-serif";
-    x.fillText(t[1], cx + tw / 2, cy + 142);
-  });
-  x.fillStyle = "#6b6b80"; x.font = "500 28px -apple-system, Segoe UI, Roboto, sans-serif";
-  x.fillText("nono-rsb.github.io/appli-glowup", W / 2, H - 80);
-
-  c.toBlob(async (blob) => {
-    if (!blob) { toast("Génération impossible"); return; }
-    const file = new File([blob], "mogup-stats.png", { type: "image/png" });
-    if (navigator.canShare && navigator.canShare({ files: [file] })) {
-      try { await navigator.share({ files: [file], title: "Mon Mogup ✨" }); return; } catch { /* annulé → fallback */ }
+/* ----- Appel Gemini (client, clé de l'utilisateur) ----- */
+var MODELS=["gemini-2.0-flash","gemini-2.5-flash","gemini-1.5-flash","gemini-1.5-flash-latest","gemini-flash-latest"];
+function geminiAnalyze(){
+  var key=localStorage.getItem(KEY_GEMINI);
+  var a=state.onboarding.answers||{};
+  var parts=[{text:analysisPrompt(a)}];
+  ["front","left","right"].forEach(function(k){
+    if(state.photos[k]){
+      var m=/^data:(.*?);base64,(.*)$/.exec(state.photos[k]);
+      if(m) parts.push({inline_data:{mime_type:m[1]||"image/jpeg",data:m[2]}});
     }
-    const url = URL.createObjectURL(blob);
-    const a = document.createElement("a");
-    a.href = url; a.download = "mogup-stats-" + todayKey() + ".png";
-    document.body.appendChild(a); a.click(); a.remove();
-    setTimeout(() => URL.revokeObjectURL(url), 1500);
-    toast("Carte stats enregistrée 📸");
-  }, "image/png");
+  });
+  var body={contents:[{parts:parts}],generationConfig:{temperature:0.6,responseMimeType:"application/json"},
+    safetySettings:[
+      {category:"HARM_CATEGORY_HARASSMENT",threshold:"BLOCK_NONE"},
+      {category:"HARM_CATEGORY_HATE_SPEECH",threshold:"BLOCK_NONE"},
+      {category:"HARM_CATEGORY_SEXUALLY_EXPLICIT",threshold:"BLOCK_NONE"},
+      {category:"HARM_CATEGORY_DANGEROUS_CONTENT",threshold:"BLOCK_NONE"}
+    ]};
+  var cached=localStorage.getItem(KEY_MODEL);
+  var chain=cached?[cached].concat(MODELS.filter(function(m){return m!==cached;})):MODELS.slice();
+  return tryModels(chain,key,body);
 }
-$("#shareStatsBtn").addEventListener("click", shareStatsCard);
+function tryModels(models,key,body){
+  if(!models.length) return discoverModel(key).then(function(m){ return callModel(m,key,body); });
+  var m=models[0];
+  return callModel(m,key,body).then(function(r){ localStorage.setItem(KEY_MODEL,m); return r; })
+    .catch(function(err){
+      if(err && err.status===404 && models.length>1) return tryModels(models.slice(1),key,body);
+      if(err && err.status===404) return discoverModel(key).then(function(mm){ localStorage.setItem(KEY_MODEL,mm); return callModel(mm,key,body); });
+      throw err;
+    });
+}
+function callModel(model,key,body){
+  var url="https://generativelanguage.googleapis.com/v1beta/models/"+model+":generateContent?key="+encodeURIComponent(key);
+  return fetch(url,{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(body)})
+    .then(function(r){ return r.json().then(function(j){ return {ok:r.ok,status:r.status,j:j}; }); })
+    .then(function(res){
+      if(!res.ok){ var e=new Error((res.j&&res.j.error&&res.j.error.message)||("HTTP "+res.status)); e.status=res.status; throw e; }
+      var txt=""; try{ txt=res.j.candidates[0].content.parts.map(function(p){return p.text||"";}).join(""); }catch(e){}
+      if(!txt) throw new Error("Réponse IA vide");
+      return parseJson(txt);
+    });
+}
+function discoverModel(key){
+  return fetch("https://generativelanguage.googleapis.com/v1beta/models?key="+encodeURIComponent(key))
+    .then(function(r){ return r.json(); })
+    .then(function(j){
+      var list=(j.models||[]).filter(function(m){ return (m.supportedGenerationMethods||[]).indexOf("generateContent")>=0 && /flash|pro/.test(m.name); });
+      if(!list.length) throw new Error("Aucun modèle compatible pour cette clé");
+      return list[0].name.replace("models/","");
+    });
+}
+function parseJson(txt){
+  txt=txt.trim().replace(/^```json\s*/i,"").replace(/^```\s*/,"").replace(/```\s*$/,"");
+  var s=txt.indexOf("{"), e=txt.lastIndexOf("}");
+  if(s>=0&&e>s) txt=txt.slice(s,e+1);
+  return JSON.parse(txt);
+}
+function analysisPrompt(a){
+  return 'Tu es un coach "looksmaxing" bienveillant, honnête et motivant (auto-amélioration, jamais de jugement, non médical). '
+  +'On te donne 1 à 3 photos du visage (face, profil gauche, profil droit) d\'une personne majeure qui DEMANDE elle-même ton analyse pour progresser, plus ses réponses à un questionnaire. '
+  +'Analyse de façon constructive et réaliste, utilise toute l\'échelle 1 à 10. '
+  +'Réponds UNIQUEMENT par un JSON valide en français, sans texte autour, format EXACT :\n'
+  +'{"scoreGlobal":number,"potentiel":number,"dureeMois":number,"resume":"2-3 phrases perso et motivantes",'
+  +'"pointsForts":["..."],'
+  +'"aspects":[{"nom":"Peau","note":number,"conseil":"court et concret"},{"nom":"Mâchoire / profil","note":number,"conseil":"..."},{"nom":"Cheveux","note":number,"conseil":"..."},{"nom":"Pilosité / barbe","note":number,"conseil":"..."},{"nom":"Harmonie / symétrie","note":number,"conseil":"..."},{"nom":"Soin / style","note":number,"conseil":"..."}],'
+  +'"ameliorations":[{"titre":"...","emoji":"...","pourquoi":"...","actions":["...","..."]}],'
+  +'"planQuotidien":[{"emoji":"💧","titre":"...","desc":"..."}]}\n'
+  +'Règles : potentiel >= scoreGlobal. 5 à 7 tâches dans planQuotidien, adaptées à ses réponses et aux améliorations prioritaires, réalisables selon son temps dispo. '
+  +'Si une photo manque, fais au mieux. Reste encourageant.\n'
+  +'Questionnaire: '+JSON.stringify(a);
+}
 
-/* ---------- Init ---------- */
-renderTimerUI();
-renderPhotos();
-updateNotifState();
-scheduleReminders();
-renderAll();
+/* ----- Analyse / plan LOCAL (sans IA) ----- */
+function localAnalysis(){
+  return {
+    scoreGlobal:null, potentiel:null, dureeMois:defaultMonths(),
+    resume:"Active l'analyse IA (onglet Profil) pour obtenir ton score sur 10 et l'évaluation de tes photos. En attendant, voici un plan solide pour démarrer ton glow-up 💪",
+    pointsForts:[], aspects:[], ameliorations:localImprovements(),
+    planQuotidien:localPlan()
+  };
+}
+function localPlan(){
+  var a=state.onboarding.answers||{};
+  var plan=[
+    {emoji:"💧",titre:"Boire 2 L d'eau",desc:"Peau + énergie"},
+    {emoji:"😴",titre:"Dormir 8h / se coucher tôt",desc:"Le meilleur soin gratuit"},
+    {emoji:"🧴",titre:"Routine peau (matin + soir)",desc:"Nettoyant, hydratant, SPF le matin"},
+    {emoji:"🗿",titre:"Posture + mewing 5 min",desc:"Dos droit, langue au palais"}
+  ];
+  if(a.objectif==="Physique athlétique"||a.objectif==="Tout le glow-up"){
+    plan.push({emoji:"💪",titre: a.sport==="Jamais"?"15 min de sport (débutant)":"Séance du jour",desc:"Pompes, squats, gainage"});
+  }
+  if(a.objectif==="Visage / jawline"||a.objectif==="Tout le glow-up"){
+    plan.push({emoji:"😶",titre:"Exos visage / jawline",desc:"Mewing + chewing, 5 min"});
+  }
+  if(a.peau==="Acné / imperfections"){
+    plan.push({emoji:"🚫",titre:"Pas de sucre transformé",desc:"Aide la peau à se calmer"});
+  }
+  if(a.objectif==="Style & allure"){
+    plan.push({emoji:"🧥",titre:"Soigner ta tenue du jour",desc:"Propre, repassé, qui te va"});
+  }
+  plan.push({emoji:"📵",titre:"30 min sans écran avant de dormir",desc:"Meilleur sommeil"});
+  return plan.slice(0,7);
+}
+function localImprovements(){
+  var a=state.onboarding.answers||{}, out=[];
+  if(a.sommeil==="Moins de 6h"||a.sommeil==="6–7h") out.push({emoji:"😴",titre:"Dors plus",pourquoi:"Le manque de sommeil abîme la peau et les traits.",actions:["Vise 8h","Couche-toi à heure fixe","Pas d'écran 30 min avant"]});
+  if(a.peau==="Acné / imperfections"||a.peau==="Grasse") out.push({emoji:"🧴",titre:"Stabilise ta peau",pourquoi:"Une peau nette change tout le visage.",actions:["Nettoyant doux matin & soir","Hydratant non comédogène","SPF tous les jours"]});
+  if(a.sport==="Jamais"||a.sport==="1–2× / semaine") out.push({emoji:"💪",titre:"Bouge plus",pourquoi:"Le sport sculpte le visage et le corps.",actions:["3 séances/semaine","Commence simple","Reste régulier"]});
+  out.push({emoji:"💧",titre:"Hydratation & alimentation",pourquoi:"Base de tout glow-up.",actions:["2L d'eau/jour","Moins de sucre","Plus de protéines & légumes"]});
+  return out;
+}
 
-/* ---------- PWA service worker ---------- */
-if ("serviceWorker" in navigator) {
-  window.addEventListener("load", () => {
-    navigator.serviceWorker.register("sw.js").catch(() => {});
+/* ===================================================================
+   APP — rendu
+   =================================================================== */
+function renderApp(){
+  applyTheme();
+  renderTopbar();
+  renderAccueil();
+  renderAnalyse();
+  renderProgres();
+  renderProfil();
+  startReminderLoop();
+}
+function renderTopbar(){
+  var acc=state.account||{pseudo:"toi",avatar:"😎"};
+  $("tAvatar").textContent=acc.avatar; $("tPseudo").textContent=acc.pseudo;
+  var h=new Date().getHours();
+  $("tHello").textContent = h<12?"Bonjour":h<18?"Salut":"Bonsoir";
+  var sc=state.analysis&&state.analysis.scoreGlobal;
+  $("tLevelName").textContent = sc? levelFromScore(sc) : "Niveau ?";
+  var s=computeStreak();
+  $("tStreakN").textContent=s;
+}
+
+/* ----- Accueil ----- */
+function renderAccueil(){
+  $("heroQuote").textContent=QUOTES[new Date().getDate()%QUOTES.length];
+  var acc=state.account||{pseudo:"toi"};
+  $("heroHi").textContent="Prêt, "+acc.pseudo+" ?";
+  var today=todayISO();
+  var done=(state.days[today]&&state.days[today].done)||{};
+  var plan=state.plan||[];
+  var nb=plan.filter(function(t){return done[t.id];}).length;
+  var pct=plan.length?Math.round(nb/plan.length*100):0;
+  $("planCount").textContent=nb+"/"+plan.length;
+  $("ringPct").textContent=pct+"%";
+  $("ringFg").style.strokeDashoffset=352-(352*pct/100);
+
+  var list=$("planList"); list.innerHTML="";
+  if(!plan.length){ list.innerHTML='<p class="empty">Ton plan apparaîtra après l\'analyse.<br>File dans l\'onglet ⭐ Analyse.</p>'; }
+  plan.forEach(function(t){
+    var el=document.createElement("div"); el.className="task"+(done[t.id]?" done":"");
+    el.innerHTML='<span class="t-emoji">'+esc(t.emoji)+'</span><div class="t-body"><b>'+esc(t.titre)+'</b>'+(t.desc?'<small>'+esc(t.desc)+'</small>':'')+'</div><span class="t-check">✓</span>';
+    el.onclick=function(){ toggleTask(t.id); };
+    list.appendChild(el);
+  });
+
+  // ETA objectif
+  var an=state.analysis;
+  if(an && an.potentiel){
+    $("etaCard").hidden=false;
+    $("etaTitle").textContent="Objectif : "+levelFromScore(an.potentiel);
+    $("etaText").textContent="≈ "+an.dureeMois+" mois de régularité pour t'en approcher. Un jour coché à la fois 🔥";
+  } else { $("etaCard").hidden=true; }
+}
+function toggleTask(id){
+  var today=todayISO();
+  if(!state.days[today]) state.days[today]={done:{}};
+  var done=state.days[today].done;
+  if(done[id]) delete done[id]; else done[id]=true;
+  updateBest();
+  save();
+  renderAccueil(); renderTopbar(); renderProgres();
+}
+
+/* ----- Analyse ----- */
+function renderAnalyse(){
+  var an=state.analysis;
+  var sg=$("scoreGlobal"), cl=$("curLevel"), sp=$("scorePotential");
+  if(an && an.scoreGlobal){
+    sg.textContent=an.scoreGlobal;
+    cl.textContent=levelFromScore(an.scoreGlobal);
+    sp.textContent="Potentiel : "+an.potentiel+"/10 ("+levelFromScore(an.potentiel)+")";
+  } else {
+    sg.textContent="—"; cl.textContent="Pas de score";
+    sp.textContent= (state.photos.front||state.photos.left||state.photos.right) ? "Active l'IA (Profil) pour analyser tes photos" : "Ajoute des photos + ta clé IA pour un score";
+  }
+
+  var al=$("aspectList"); al.innerHTML="";
+  if(an && an.resume){ var r=document.createElement("div"); r.className="improve"; r.innerHTML='<p style="margin:0">'+esc(an.resume)+'</p>'; al.appendChild(r); }
+  (an&&an.aspects||[]).forEach(function(as){
+    var note=clampScore(as.note)||0;
+    var el=document.createElement("div"); el.className="aspect";
+    el.innerHTML='<div class="aspect-top"><b>'+esc(as.nom)+'</b><span class="a-note">'+note+'/10</span></div>'
+      +'<div class="aspect-bar"><span style="width:'+(note*10)+'%"></span></div>'
+      +(as.conseil?'<p class="a-tip">'+esc(as.conseil)+'</p>':'');
+    al.appendChild(el);
+  });
+
+  var il=$("improveList"); il.innerHTML="";
+  var imps=(an&&an.ameliorations)||[];
+  if(!imps.length) il.innerHTML='<p class="empty">Lance une analyse pour voir tes priorités.</p>';
+  imps.forEach(function(im){
+    var el=document.createElement("div"); el.className="improve";
+    var acts=(im.actions||[]).map(function(x){return '<li>'+esc(x)+'</li>';}).join("");
+    el.innerHTML='<b>'+esc(im.emoji||"🎯")+' '+esc(im.titre||"")+'</b>'+(im.pourquoi?'<p>'+esc(im.pourquoi)+'</p>':'')+(acts?'<ul>'+acts+'</ul>':'');
+    il.appendChild(el);
+  });
+
+  var ph=$("analysePhotos"); ph.innerHTML="";
+  var labels={front:"Face",left:"Profil G.",right:"Profil D."};
+  ["front","left","right"].forEach(function(k){
+    var slot=document.createElement("div"); slot.className="photo-slot"+(state.photos[k]?" filled":"");
+    if(state.photos[k]) slot.innerHTML='<img src="'+state.photos[k]+'"/>';
+    else slot.innerHTML='<span class="ps-icon">➕</span><span class="ps-label">'+labels[k]+'</span>';
+    ph.appendChild(slot);
   });
 }
+$("reanalyzeBtn").onclick=function(){
+  var hasPhotos=!!(state.photos.front||state.photos.left||state.photos.right);
+  var key=localStorage.getItem(KEY_GEMINI);
+  if(!hasPhotos){ toast("Ajoute d'abord des photos (Profil → refaire, ou onboarding)"); }
+  if(!key){ toast("Ajoute ta clé IA dans Profil 🤖"); }
+  runAnalysis(false);
+};
+$("shareCardBtn").onclick=shareCard;
+
+/* ----- Progrès ----- */
+function renderProgres(){
+  var s=computeStreak();
+  $("stStreak").textContent=s;
+  $("stBest").textContent=state.bestStreak||0;
+  var days=Object.keys(state.days).filter(function(d){return activeDay(d);});
+  $("stDays").textContent=days.length;
+  // régularité 7 derniers jours
+  var active7=0, t=todayISO();
+  for(var i=0;i<7;i++){ if(activeDay(isoShift(t,-i))) active7++; }
+  $("stRate").textContent=Math.round(active7/7*100)+"%";
+
+  // semaine (lun→dim)
+  var wr=$("weekRow"); wr.innerHTML="";
+  var names=["L","M","M","J","V","S","D"];
+  var now=new Date(); var dow=(now.getDay()+6)%7; // 0=lundi
+  for(var j=0;j<7;j++){
+    var iso=isoShift(t,j-dow);
+    var wd=document.createElement("div"); wd.className="wd"+(activeDay(iso)?" on":"")+(iso===t?" today":"");
+    wd.innerHTML='<div class="dot">'+(activeDay(iso)?"✓":"")+'</div><span>'+names[j]+'</span>';
+    wr.appendChild(wd);
+  }
+
+  // heatmap 30j
+  var hm=$("heatmap"); hm.innerHTML="";
+  for(var k=29;k>=0;k--){
+    var d=isoShift(t,-k); var i2=document.createElement("i");
+    var dd=state.days[d]&&state.days[d].done; var n=dd?Object.keys(dd).length:0;
+    var tot=(state.plan&&state.plan.length)||1;
+    var ratio=n/tot;
+    if(ratio>=1) i2.className="l3"; else if(ratio>=0.5) i2.className="l2"; else if(ratio>0) i2.className="l1";
+    hm.appendChild(i2);
+  }
+
+  renderProgGallery();
+}
+function activeDay(iso){ var d=state.days[iso]; return !!(d&&d.done&&Object.keys(d.done).length>0); }
+function computeStreak(){
+  var t=todayISO(); var d = activeDay(t)? t : isoShift(t,-1);
+  var n=0, guard=0;
+  while(activeDay(d) && guard<3660){ n++; d=isoShift(d,-1); guard++; }
+  return n;
+}
+function updateBest(){ var s=computeStreak(); if(s>(state.bestStreak||0)) state.bestStreak=s; }
+
+function renderProgGallery(){
+  var g=$("progGallery"); g.innerHTML="";
+  if(!state.progPhotos.length){ g.innerHTML='<p class="empty" style="grid-column:1/-1">Ajoute une photo régulièrement pour voir ton évolution 📸</p>'; return; }
+  state.progPhotos.slice().reverse().forEach(function(p){
+    var el=document.createElement("div"); el.className="pg";
+    el.innerHTML='<img src="'+p.data+'"/><small>'+new Date(p.date).toLocaleDateString("fr-FR",{day:"2-digit",month:"short"})+'</small>';
+    el.onclick=function(){ openViewer(p.data, new Date(p.date).toLocaleDateString("fr-FR"), function(){ state.progPhotos=state.progPhotos.filter(function(x){return x.id!==p.id;}); save(); closeViewer(); renderProgGallery(); }); };
+    g.appendChild(el);
+  });
+}
+$("addProgPhoto").onclick=function(){ $("progPhotoFile").value=""; $("progPhotoFile").click(); };
+$("progPhotoFile").onchange=function(e){
+  var f=e.target.files&&e.target.files[0]; if(!f)return;
+  downscale(f,900,function(data){ state.progPhotos.push({id:uid(),data:data,date:Date.now()}); save(); renderProgGallery(); toast("Photo ajoutée 📸"); });
+};
+
+/* ----- Profil ----- */
+function renderProfil(){
+  var acc=state.account||{pseudo:"toi",avatar:"😎"};
+  $("pAvatar").textContent=acc.avatar; $("pPseudo").textContent=acc.pseudo;
+  var sc=state.analysis&&state.analysis.scoreGlobal;
+  $("pLevel").textContent = sc? ("Niveau : "+levelFromScore(sc)+" · "+sc+"/10") : "Niveau non évalué";
+  $("pSince").textContent = acc.createdAt? ("Membre depuis le "+new Date(acc.createdAt).toLocaleDateString("fr-FR")) : "";
+
+  // clé IA
+  refreshKeyUI();
+  // avatars
+  var wrap=$("pAvatars"); if(!wrap.childElementCount){
+    AVATARS.forEach(function(a){
+      var b=document.createElement("button"); b.textContent=a;
+      b.onclick=function(){ state.account.avatar=a; save(); qsa("button",wrap).forEach(function(x){x.classList.remove("active");}); b.classList.add("active"); renderTopbar(); renderProfil(); };
+      wrap.appendChild(b);
+    });
+  }
+  qsa("button",wrap).forEach(function(b){ b.classList.toggle("active", b.textContent===acc.avatar); });
+  // theme seg
+  qsa("#themeSeg button").forEach(function(b){ b.classList.toggle("active", b.getAttribute("data-theme")===(state.theme||"auto")); });
+  // reminders
+  renderReminders();
+  renderNotifState();
+}
+function refreshKeyUI(){
+  var has=!!localStorage.getItem(KEY_GEMINI);
+  $("aiKeyBlock").hidden=has; $("aiKeyReady").hidden=!has;
+}
+$("aiKeySave").onclick=function(){
+  var v=($("aiKeyInput").value||"").trim();
+  if(v.length<10){ toast("Clé invalide"); return; }
+  localStorage.setItem(KEY_GEMINI,v); localStorage.removeItem(KEY_MODEL);
+  $("aiKeyInput").value=""; refreshKeyUI(); toast("Clé IA enregistrée ✅");
+};
+$("aiKeyChange").onclick=function(){ localStorage.removeItem(KEY_GEMINI); refreshKeyUI(); };
+qsa("#themeSeg button").forEach(function(b){ b.onclick=function(){ state.theme=b.getAttribute("data-theme"); save(); applyTheme(); renderProfil(); }; });
+$("redoQuiz").onclick=function(){ state.stage="quiz"; save(); showStage(); };
+
+/* ----- Export / import / reset ----- */
+$("exportBtn").onclick=function(){
+  var data=JSON.stringify(state);
+  var blob=new Blob([data],{type:"application/json"});
+  var url=URL.createObjectURL(blob);
+  var a=document.createElement("a"); a.href=url; a.download="mogup-sauvegarde.json"; a.click();
+  setTimeout(function(){URL.revokeObjectURL(url);},1000); toast("Sauvegarde exportée 💾");
+};
+$("importBtn").onclick=function(){ $("importFile").value=""; $("importFile").click(); };
+$("importFile").onchange=function(e){
+  var f=e.target.files&&e.target.files[0]; if(!f)return;
+  var r=new FileReader(); r.onload=function(){ try{ var s=JSON.parse(r.result); if(s&&typeof s==="object"){ state=s; var b=blankState(); for(var k in b){ if(!(k in state)) state[k]=b[k]; } save(); showStage(); toast("Données importées ✅"); } }catch(err){ toast("Fichier invalide"); } };
+  r.readAsText(f);
+};
+$("resetBtn").onclick=function(){
+  if(!confirm("Tout réinitialiser ? Compte, photos et progrès seront effacés (clé IA conservée).")) return;
+  state=blankState(); save(); wPicked=AVATARS[0]; showStage(); toast("Réinitialisé");
+};
+
+/* ===================================================================
+   RAPPELS / NOTIFICATIONS
+   =================================================================== */
+function renderNotifState(){
+  var el=$("notifState"); var en=$("enableNotif");
+  if(!("Notification" in window)){ el.textContent="Notifications non supportées sur ce navigateur."; en.style.display="none"; return; }
+  if(Notification.permission==="granted"){ el.textContent="Notifications activées ✅ — tu recevras tes rappels (app ouverte/en arrière-plan). Zappe un jour = flamme perdue 🔥"; en.style.display="none"; }
+  else if(Notification.permission==="denied"){ el.textContent="Notifications bloquées. Autorise-les dans les réglages du navigateur."; en.style.display="none"; }
+  else { el.textContent="Active les notifications pour tes rappels quotidiens."; en.style.display=""; }
+}
+$("enableNotif").onclick=function(){
+  if(!("Notification" in window)) return;
+  Notification.requestPermission().then(function(p){ renderNotifState(); if(p==="granted"){ new Notification("Mogup 🔥",{body:"Rappels activés. On construit ton glow-up !"}); } });
+};
+function renderReminders(){
+  var box=$("reminderRows"); box.innerHTML="";
+  (state.reminders||[]).forEach(function(r){
+    var el=document.createElement("div"); el.className="rr";
+    el.innerHTML='<b>'+esc(r.label)+'</b><span class="rr-time">'+esc(r.time)+'</span><button aria-label="Supprimer">✕</button>';
+    el.querySelector("button").onclick=function(){ state.reminders=state.reminders.filter(function(x){return x.id!==r.id;}); save(); renderReminders(); };
+    box.appendChild(el);
+  });
+}
+$("addReminder").onclick=function(){ $("remLabel").value=""; $("remTime").value="20:00"; openSheet("reminderModal"); };
+$("remCancel").onclick=function(){ closeSheet("reminderModal"); };
+$("remSave").onclick=function(){
+  var label=($("remLabel").value||"").trim()||"Rappel glow-up";
+  var time=$("remTime").value||"20:00";
+  state.reminders.push({id:uid(),label:label,time:time}); save(); renderReminders(); closeSheet("reminderModal");
+  toast("Rappel ajouté 🔔");
+};
+var reminderLoop=null, firedToday={};
+function startReminderLoop(){
+  if(reminderLoop) return;
+  reminderLoop=setInterval(function(){
+    if(!("Notification" in window)||Notification.permission!=="granted") return;
+    var now=new Date(); var hhmm=String(now.getHours()).padStart(2,"0")+":"+String(now.getMinutes()).padStart(2,"0");
+    var day=todayISO();
+    (state.reminders||[]).forEach(function(r){
+      var key=day+"|"+r.id;
+      if(r.time===hhmm && !firedToday[key]){ firedToday[key]=true; try{ new Notification("Mogup 🔥",{body:r.label+" — n'oublie pas, garde ta flamme !"}); }catch(e){} }
+    });
+  },25000);
+}
+
+/* ===================================================================
+   SHEETS / VIEWER
+   =================================================================== */
+function openSheet(id){ $(id).classList.add("open"); }
+function closeSheet(id){ $(id).classList.remove("open"); }
+qsa(".overlay").forEach(function(o){ o.addEventListener("click",function(e){ if(e.target===o) o.classList.remove("open"); }); });
+
+var viewerDel=null;
+function openViewer(src,caption,onDelete){
+  $("viewerImg").src=src;
+  var bar=$("viewerBar"); bar.innerHTML="";
+  if(caption){ var s=document.createElement("span"); s.textContent=caption; bar.appendChild(s); }
+  if(onDelete){ var b=document.createElement("button"); b.className="btn-danger"; b.style.width="auto"; b.style.padding="8px 16px"; b.textContent="Supprimer"; b.onclick=onDelete; bar.appendChild(b); }
+  if(!onDelete){ var dl=document.createElement("a"); dl.className="btn-chip"; dl.textContent="⬇ Enregistrer"; dl.href=src; dl.download="mogup-carte.png"; bar.appendChild(dl); }
+  $("viewer").classList.add("open");
+}
+function closeViewer(){ $("viewer").classList.remove("open"); }
+$("viewerClose").onclick=closeViewer;
+
+/* ===================================================================
+   CARTE À PARTAGER (canvas)
+   =================================================================== */
+function shareCard(){
+  var an=state.analysis, acc=state.account||{pseudo:"toi",avatar:"😎"};
+  var W=1080,H=1350, c=document.createElement("canvas"); c.width=W; c.height=H;
+  var g=c.getContext("2d");
+  var grad=g.createLinearGradient(0,0,W,H);
+  grad.addColorStop(0,"#5ce1ff"); grad.addColorStop(.5,"#9a5cff"); grad.addColorStop(1,"#ff5ca8");
+  g.fillStyle=grad; g.fillRect(0,0,W,H);
+  // panneau verre
+  g.fillStyle="rgba(10,7,20,0.55)"; roundRect(g,70,120,W-140,H-240,48); g.fill();
+  g.textAlign="center"; g.fillStyle="#fff";
+  g.font="700 44px -apple-system,system-ui,sans-serif"; g.fillText("MOGUP", W/2, 230);
+  g.font="120px -apple-system,system-ui,sans-serif"; g.fillText(acc.avatar, W/2, 400);
+  g.font="800 64px -apple-system,system-ui,sans-serif"; g.fillText("@"+acc.pseudo, W/2, 500);
+
+  var sc=an&&an.scoreGlobal;
+  if(sc){
+    g.font="800 200px -apple-system,system-ui,sans-serif"; g.fillText(String(sc), W/2, 760);
+    g.font="600 54px -apple-system,system-ui,sans-serif"; g.fillStyle="rgba(255,255,255,.8)"; g.fillText("/ 10", W/2, 820);
+    // badge niveau
+    var lvl=levelFromScore(sc);
+    g.fillStyle="#fff"; g.font="800 56px -apple-system,system-ui,sans-serif";
+    var bw=g.measureText(lvl).width+80;
+    var bgrad=g.createLinearGradient(W/2-bw/2,0,W/2+bw/2,0); bgrad.addColorStop(0,"#5ce1ff"); bgrad.addColorStop(1,"#ff5ca8");
+    g.fillStyle=bgrad; roundRect(g,W/2-bw/2,880,bw,96,48); g.fill();
+    g.fillStyle="#0b0714"; g.fillText(lvl, W/2, 946);
+    if(an.potentiel){ g.fillStyle="rgba(255,255,255,.85)"; g.font="600 42px -apple-system,system-ui,sans-serif"; g.fillText("Potentiel "+an.potentiel+"/10 · "+an.dureeMois+" mois", W/2, 1060); }
+  } else {
+    g.font="700 60px -apple-system,system-ui,sans-serif"; g.fillText("Mon glow-up", W/2, 700);
+    g.font="500 44px -apple-system,system-ui,sans-serif"; g.fillStyle="rgba(255,255,255,.85)";
+    g.fillText("série de "+computeStreak()+" jours 🔥", W/2, 790);
+  }
+  g.fillStyle="rgba(255,255,255,.7)"; g.font="500 36px -apple-system,system-ui,sans-serif";
+  g.fillText("série "+computeStreak()+" jours 🔥 · record "+(state.bestStreak||0), W/2, 1180);
+
+  try{
+    var url=c.toDataURL("image/png");
+    openViewer(url,"Ta carte Mogup ✨",null);
+  }catch(e){ toast("Impossible de générer la carte"); }
+}
+function roundRect(g,x,y,w,h,r){ g.beginPath(); g.moveTo(x+r,y); g.arcTo(x+w,y,x+w,y+h,r); g.arcTo(x+w,y+h,x,y+h,r); g.arcTo(x,y+h,x,y,r); g.arcTo(x,y,x+w,y,r); g.closePath(); }
+
+/* ===================================================================
+   TABS
+   =================================================================== */
+function switchTab(name){
+  qsa(".tab").forEach(function(b){ b.classList.toggle("active", b.getAttribute("data-tab")===name); });
+  qsa(".view").forEach(function(v){ v.classList.toggle("active", v.getAttribute("data-view")===name); });
+  window.scrollTo(0,0);
+}
+qsa(".tab").forEach(function(b){ b.onclick=function(){ switchTab(b.getAttribute("data-tab")); }; });
+$("meBtn").onclick=function(){ switchTab("profil"); };
+
+/* ===================================================================
+   INIT
+   =================================================================== */
+applyTheme();
+showStage();
+
+if("serviceWorker" in navigator){
+  window.addEventListener("load",function(){ navigator.serviceWorker.register("./sw.js").catch(function(){}); });
+}
+
+})();

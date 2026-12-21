@@ -1,12 +1,10 @@
 /* Mogup — service worker (cache offline) */
-const CACHE = "mogup-v13";
+const CACHE = "mogup-v14";
 const ASSETS = [
   "./",
   "./index.html",
   "./styles.css",
   "./app.js",
-  "./coach.js",
-  "./ai.js",
   "./manifest.webmanifest",
   "./icon.svg",
   "./icon-192.png",
@@ -26,18 +24,16 @@ self.addEventListener("activate", (e) => {
   );
 });
 
+/* Network-first pour les assets de l'app (évite les versions périmées),
+   cache en secours hors-ligne. Les requêtes externes (API Gemini) passent direct. */
 self.addEventListener("fetch", (e) => {
   if (e.request.method !== "GET") return;
-  // Ne jamais mettre en cache les appels externes (API Gemini, etc.) : laisser passer au réseau.
   try { if (new URL(e.request.url).origin !== self.location.origin) return; } catch (_) { return; }
   e.respondWith(
-    caches.match(e.request).then((cached) =>
-      cached ||
-      fetch(e.request).then((res) => {
-        const copy = res.clone();
-        caches.open(CACHE).then((c) => c.put(e.request, copy)).catch(() => {});
-        return res;
-      }).catch(() => cached)
-    )
+    fetch(e.request).then((res) => {
+      const copy = res.clone();
+      caches.open(CACHE).then((c) => c.put(e.request, copy)).catch(() => {});
+      return res;
+    }).catch(() => caches.match(e.request).then((c) => c || caches.match("./index.html")))
   );
 });

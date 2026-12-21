@@ -1,11 +1,11 @@
 {
-  "name": "Mogup — Physique · Mental · Lookmaxing",
+  "name": "Mogup — Glow-up & Looksmaxing",
   "short_name": "Mogup",
-  "description": "Routine physique, mentale et lookmaxing pour devenir la meilleure version de toi.",
+  "description": "Analyse ton potentiel, suis ton plan sur-mesure et monte les niveaux : Normie → Chad → Gigachad → Mog+.",
   "start_url": "./index.html",
   "display": "standalone",
-  "background_color": "#0a0b11",
-  "theme_color": "#0a0b11",
+  "background_color": "#0b0714",
+  "theme_color": "#0b0714",
   "orientation": "portrait",
   "lang": "fr",
   "icons": [

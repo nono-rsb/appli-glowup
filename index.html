@@ -2,10 +2,10 @@
 <html lang="fr">
 <head>
   <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
-  <meta name="theme-color" content="#0a0b11" />
-  <meta name="description" content="Mogup — routine physique, mentale et lookmaxing pour devenir la meilleure version de toi." />
-  <title>Mogup — Physique · Mental · Lookmaxing</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover, maximum-scale=1" />
+  <meta name="theme-color" content="#0b0714" />
+  <meta name="description" content="Mogup — analyse ton glow-up, suis ton plan et monte les niveaux : Normie → Chad → Gigachad → Mog+." />
+  <title>Mogup</title>
   <link rel="manifest" href="manifest.webmanifest" />
   <link rel="icon" type="image/png" sizes="192x192" href="icon-192.png" />
   <link rel="apple-touch-icon" href="apple-touch-icon.png" />
@@ -15,498 +15,286 @@
   <link rel="stylesheet" href="styles.css" />
 </head>
 <body>
-  <div id="app">
-    <!-- Header -->
-    <header class="topbar">
-      <div class="brand">
-        <span class="logo" aria-hidden="true">
-          <svg viewBox="0 0 100 100" fill="none" role="img" aria-label="Mogup">
-            <defs>
-              <linearGradient id="mogGrad" x1="8" y1="6" x2="92" y2="94" gradientUnits="userSpaceOnUse">
-                <stop offset="0" stop-color="#2fe0c8"/>
-                <stop offset="0.5" stop-color="#7c5cff"/>
-                <stop offset="1" stop-color="#ff5ca8"/>
-              </linearGradient>
-              <linearGradient id="mogShine" x1="20" y1="10" x2="60" y2="60" gradientUnits="userSpaceOnUse">
-                <stop offset="0" stop-color="#ffffff" stop-opacity="0.28"/>
-                <stop offset="1" stop-color="#ffffff" stop-opacity="0"/>
-              </linearGradient>
-            </defs>
-            <rect x="3" y="3" width="94" height="94" rx="27" fill="url(#mogGrad)"/>
-            <rect x="3" y="3" width="94" height="47" rx="27" fill="url(#mogShine)"/>
-            <polyline points="27,75 27,30 50,57 73,30 73,75" fill="none" stroke="#ffffff" stroke-width="9.5" stroke-linecap="round" stroke-linejoin="round"/>
-            <path d="M80 15 l2.6 7.2 7.2 2.6 -7.2 2.6 -2.6 7.2 -2.6 -7.2 -7.2 -2.6 7.2 -2.6 Z" fill="#ffffff"/>
-          </svg>
-        </span>
-        <div>
-          <h1>Mogup</h1>
-          <p class="tagline">Physique · Mental · Lookmaxing</p>
-        </div>
+  <div class="bg-aurora" aria-hidden="true"><span></span><span></span><span></span></div>
+
+  <!-- ====================== 1. BIENVENUE / COMPTE ====================== -->
+  <section class="screen" id="scWelcome" hidden>
+    <div class="screen-inner">
+      <div class="brand-xl">
+        <svg viewBox="0 0 100 100" fill="none" aria-label="Mogup" class="logo-xl">
+          <defs>
+            <linearGradient id="lg" x1="8" y1="6" x2="92" y2="94" gradientUnits="userSpaceOnUse">
+              <stop offset="0" stop-color="#5ce1ff"/><stop offset="0.5" stop-color="#9a5cff"/><stop offset="1" stop-color="#ff5ca8"/>
+            </linearGradient>
+          </defs>
+          <rect x="4" y="4" width="92" height="92" rx="26" fill="url(#lg)"/>
+          <polyline points="27,74 27,31 50,57 73,31 73,74" fill="none" stroke="#fff" stroke-width="9.5" stroke-linecap="round" stroke-linejoin="round"/>
+          <path d="M80 15 l2.6 7.2 7.2 2.6 -7.2 2.6 -2.6 7.2 -2.6 -7.2 -7.2 -2.6 7.2 -2.6 Z" fill="#fff"/>
+        </svg>
+        <h1>Mogup</h1>
+        <p class="sub">Analyse ton potentiel. Suis ton plan.<br/>Monte les niveaux.</p>
       </div>
-      <div class="topbar-right">
-        <button class="icon-btn" id="settingsMenuBtn" title="Paramètres" aria-label="Paramètres">⚙️</button>
-        <div class="streak" id="streakBadge" title="Ta série de jours actifs">
-          <span class="flame">🔥</span>
-          <span id="streakCount">0</span>
-        </div>
+
+      <div class="glass card-pad">
+        <label class="lbl">Ton pseudo</label>
+        <input type="text" id="wPseudo" maxlength="18" placeholder="Ex : AlphaAlex" autocomplete="off" />
+        <label class="lbl">Choisis ton avatar</label>
+        <div class="avatar-pick" id="wAvatars"></div>
+      </div>
+
+      <button class="btn-glow" id="wStart">Créer mon compte →</button>
+      <p class="fineprint">🔒 Tout reste sur ton téléphone. Aucune donnée envoyée en ligne (sauf à Google si tu actives l'IA).</p>
+    </div>
+  </section>
+
+  <!-- ====================== 2. PHOTOS ====================== -->
+  <section class="screen" id="scPhotos" hidden>
+    <div class="screen-inner">
+      <div class="step-head">
+        <span class="step-chip">Étape 1 / 2</span>
+        <h2>Prends tes photos 📸</h2>
+        <p class="sub">3 angles pour que l'analyse soit précise. Lumière neutre, visage dégagé, expression neutre.</p>
+      </div>
+
+      <div class="photo3">
+        <button class="photo-slot glass" data-slot="front">
+          <span class="ps-icon">🙂</span><span class="ps-label">Face</span>
+          <img hidden /><span class="ps-check">✓</span>
+        </button>
+        <button class="photo-slot glass" data-slot="left">
+          <span class="ps-icon">👈</span><span class="ps-label">Profil gauche</span>
+          <img hidden /><span class="ps-check">✓</span>
+        </button>
+        <button class="photo-slot glass" data-slot="right">
+          <span class="ps-icon">👉</span><span class="ps-label">Profil droit</span>
+          <img hidden /><span class="ps-check">✓</span>
+        </button>
+      </div>
+      <input type="file" id="photoFile" accept="image/*" capture="user" hidden />
+      <p class="fineprint">💡 Astuce : au moins la photo de face. Les profils rendent l'analyse plus fine (mâchoire, projection).</p>
+
+      <div class="screen-actions">
+        <button class="btn-ghost-g" id="phSkip">Passer</button>
+        <button class="btn-glow" id="phNext" disabled>Continuer →</button>
+      </div>
+    </div>
+  </section>
+
+  <!-- ====================== 3. QUESTIONNAIRE ====================== -->
+  <section class="screen" id="scQuiz" hidden>
+    <div class="screen-inner">
+      <div class="step-head">
+        <span class="step-chip">Étape 2 / 2</span>
+        <div class="quiz-progress"><span id="quizBar"></span></div>
+      </div>
+      <div class="glass card-pad quiz-card" id="quizCard">
+        <span class="q-emoji" id="qEmoji">🎯</span>
+        <h2 id="qTitle">Question</h2>
+        <p class="sub" id="qHint"></p>
+        <div class="q-options" id="qOptions"></div>
+        <textarea class="q-text" id="qText" rows="3" hidden></textarea>
+      </div>
+      <div class="screen-actions">
+        <button class="btn-ghost-g" id="qBack">← Retour</button>
+        <button class="btn-glow" id="qNext">Suivant →</button>
+      </div>
+    </div>
+  </section>
+
+  <!-- ====================== 4. ANALYSE (chargement + résultat onboarding) ====================== -->
+  <section class="screen" id="scAnalyzing" hidden>
+    <div class="screen-inner center">
+      <div class="scan-orb"><div class="scan-face" id="scanFace">🙂</div><div class="scan-ring"></div></div>
+      <h2 id="scanTitle">Analyse en cours…</h2>
+      <p class="sub" id="scanStep">Lecture de tes traits…</p>
+    </div>
+  </section>
+
+  <!-- ====================== APP ====================== -->
+  <div id="app" hidden>
+    <header class="topbar glass">
+      <button class="me" id="meBtn">
+        <span class="me-ava" id="tAvatar">😎</span>
+        <span class="me-txt"><small id="tHello">Salut</small><b id="tPseudo">toi</b></span>
+      </button>
+      <div class="top-right">
+        <div class="level-chip" id="tLevel"><span id="tLevelName">—</span></div>
+        <div class="flame-chip" id="tStreak" title="Ta série"><span>🔥</span><b id="tStreakN">0</b></div>
       </div>
     </header>
 
-    <!-- Views -->
     <main id="views">
 
       <!-- ACCUEIL -->
       <section class="view active" data-view="accueil">
-        <div class="hero-card">
+        <div class="glass hero">
           <div class="hero-ring">
-            <svg viewBox="0 0 120 120" class="ring">
-              <circle class="ring-bg" cx="60" cy="60" r="52"></circle>
-              <circle class="ring-fg" id="ringFg" cx="60" cy="60" r="52"></circle>
+            <svg viewBox="0 0 128 128" class="ring">
+              <defs>
+                <linearGradient id="rg" x1="0" y1="0" x2="128" y2="128" gradientUnits="userSpaceOnUse">
+                  <stop offset="0" stop-color="#5ce1ff"/><stop offset="0.5" stop-color="#9a5cff"/><stop offset="1" stop-color="#ff5ca8"/>
+                </linearGradient>
+              </defs>
+              <circle class="ring-bg" cx="64" cy="64" r="56"></circle>
+              <circle class="ring-fg" id="ringFg" cx="64" cy="64" r="56"></circle>
             </svg>
-            <div class="ring-center">
-              <span class="ring-pct" id="dayScore">0%</span>
-              <span class="ring-label">aujourd'hui</span>
-            </div>
+            <div class="ring-c"><b id="ringPct">0%</b><small>du jour</small></div>
           </div>
-          <div class="hero-text">
-            <p class="hero-greeting" id="greeting">Salut 👋</p>
-            <p class="hero-quote" id="quote"></p>
+          <div class="hero-side">
+            <p class="hero-hi" id="heroHi">Prêt pour aujourd'hui ?</p>
+            <p class="hero-quote" id="heroQuote"></p>
           </div>
-        </div>
-
-        <div class="stat-grid">
-          <div class="stat">
-            <span class="stat-num" id="statHabits">0</span>
-            <span class="stat-lbl">habitudes ✓</span>
-          </div>
-          <div class="stat">
-            <span class="stat-num" id="statStreak">0</span>
-            <span class="stat-lbl">jours de série</span>
-          </div>
-          <div class="stat">
-            <span class="stat-num" id="statWorkouts">0</span>
-            <span class="stat-lbl">séances (7j)</span>
-          </div>
-          <div class="stat">
-            <span class="stat-num" id="statMood">—</span>
-            <span class="stat-lbl">humeur moy.</span>
-          </div>
-        </div>
-
-        <h2 class="section-title">Focus du jour</h2>
-        <div id="focusList" class="focus-list"></div>
-
-        <h2 class="section-title">Défi de la semaine</h2>
-        <div class="challenge-card" id="challengeCard"></div>
-      </section>
-
-      <!-- ROUTINE -->
-      <section class="view" data-view="routine">
-        <h2 class="section-title">Routine matin ☀️</h2>
-        <div id="routineMatin" class="check-list"></div>
-        <h2 class="section-title">Routine soir 🌙</h2>
-        <div id="routineSoir" class="check-list"></div>
-        <div class="progress-inline">
-          <div class="bar"><span id="routineBar"></span></div>
-          <span id="routinePct" class="progress-pct">0%</span>
-        </div>
-      </section>
-
-      <!-- HABITUDES -->
-      <section class="view" data-view="habitudes">
-        <div class="row-between">
-          <h2 class="section-title no-margin">Mes habitudes</h2>
-          <button class="btn-ghost" id="addHabitBtn">+ Ajouter</button>
-        </div>
-        <p class="hint">Coche chaque jour pour construire ta série. Reste régulier·e 💪</p>
-        <div id="habitList" class="habit-list"></div>
-      </section>
-
-      <!-- ENTRAÎNEMENT -->
-      <section class="view" data-view="training">
-        <h2 class="section-title">Entraînement 🏋️</h2>
-
-        <h2 class="section-title no-margin">🗓️ Programme physique athlétique</h2>
-        <p class="hint">Un rythme équilibré sur la semaine pour un physique athlétique : force, esthétique et récup. Tape un jour pour charger ses exercices dans « Séance du jour » ci-dessous.</p>
-        <div id="weekProgram" class="week-program"></div>
-        <div class="program-tips" id="programTips"></div>
-
-        <h2 class="section-title">Séance du jour</h2>
-        <div class="seg" id="workoutSeg"></div>
-        <div id="workoutDetail" class="workout-detail"></div>
-        <button class="btn-primary" id="logWorkoutBtn">Valider ma séance ✓</button>
-        <button class="btn-coach" id="coachBtn">📷 Coach caméra — compter pompes & squats</button>
-        <h2 class="section-title">Historique (7 derniers jours)</h2>
-        <div id="workoutHistory" class="week-dots"></div>
-
-        <h2 class="section-title">Coach — records & totaux 🏆</h2>
-        <div class="stat-grid">
-          <div class="stat"><span class="stat-num" id="prSquat">0</span><span class="stat-lbl">record squats</span></div>
-          <div class="stat"><span class="stat-num" id="prPush">0</span><span class="stat-lbl">record pompes</span></div>
-          <div class="stat"><span class="stat-num" id="totSquat">0</span><span class="stat-lbl">squats au total</span></div>
-          <div class="stat"><span class="stat-num" id="totPush">0</span><span class="stat-lbl">pompes au total</span></div>
-        </div>
-        <p class="hint">Reps comptées par le coach caméra sur 7 jours :</p>
-        <div id="coachWeek" class="week-dots"></div>
-
-        <h2 class="section-title">Minuteur ⏱️</h2>
-        <div class="timer-box">
-          <div class="seg" id="timerMode"></div>
-          <div class="timer-display" id="timerDisplay">00:30</div>
-          <div class="timer-phase" id="timerPhase">Prêt·e</div>
-          <div id="timerPresets" class="timer-presets"></div>
-          <div id="timerHiit" class="timer-hiit">
-            <label>Effort<input type="number" id="hiitWork" value="30" min="5" inputmode="numeric" /><span>s</span></label>
-            <label>Repos<input type="number" id="hiitRest" value="15" min="0" inputmode="numeric" /><span>s</span></label>
-            <label>Tours<input type="number" id="hiitRounds" value="8" min="1" inputmode="numeric" /><span>×</span></label>
-          </div>
-          <div class="timer-controls">
-            <button class="btn-ghost" id="timerStart">▶ Démarrer</button>
-            <button class="btn-ghost" id="timerReset">↺ Reset</button>
-          </div>
-        </div>
-      </section>
-
-      <!-- MENTAL -->
-      <section class="view" data-view="mental">
-        <h2 class="section-title">Humeur du jour</h2>
-        <div class="mood-picker" id="moodPicker"></div>
-
-        <h2 class="section-title">Respiration guidée</h2>
-        <div class="breath-box">
-          <div class="breath-circle" id="breathCircle"><span id="breathText">Prêt·e ?</span></div>
-          <button class="btn-primary" id="breathBtn">Démarrer 4·7·8</button>
-        </div>
-
-        <h2 class="section-title">Journal & gratitude</h2>
-        <div class="journal">
-          <label class="jlabel">3 choses pour lesquelles je suis reconnaissant·e</label>
-          <textarea id="gratitude" rows="3" placeholder="1. ...&#10;2. ...&#10;3. ..."></textarea>
-          <label class="jlabel">Une victoire d'aujourd'hui</label>
-          <textarea id="journalWin" rows="2" placeholder="Même petite, elle compte."></textarea>
-          <button class="btn-primary" id="saveJournalBtn">Enregistrer le journal ✓</button>
-          <p class="saved-hint" id="journalSaved"></p>
-        </div>
-      </section>
-
-      <!-- LOOKMAXING -->
-      <section class="view" data-view="look">
-        <h2 class="section-title">Lookmaxing ✨</h2>
-        <p class="hint">Le look-maxing, c'est optimiser ce qui est sous ton contrôle : peau, cheveux, posture, style. Naturel &gt; extrême.</p>
-
-        <h2 class="section-title no-margin">🚀 Bien démarrer — ton parcours</h2>
-        <p class="hint">Suis les 3 phases dans l'ordre. Coche au fur et à mesure : construis des fondations solides avant les détails.</p>
-        <div class="path-progress"><div class="bar"><span id="lookPathBar"></span></div><span id="lookPathPct" class="progress-pct">0%</span></div>
-        <div id="lookPath" class="look-path"></div>
-
-        <h2 class="section-title">Guides par thème</h2>
-        <div class="seg" id="lookCats"></div>
-        <div id="lookContent" class="look-content"></div>
-
-        <h2 class="section-title">État de ma peau aujourd'hui 🧖</h2>
-        <div class="skin-picker" id="skinPicker"></div>
-        <textarea id="skinNote" rows="2" placeholder="Note du jour : boutons, sécheresse, éclat, produits testés…"></textarea>
-        <button class="btn-primary" id="saveSkinBtn">Enregistrer l'état de ma peau ✓</button>
-        <p class="saved-hint" id="skinSaved"></p>
-
-        <div class="row-between">
-          <h2 class="section-title no-margin">Photos peau 📷</h2>
-          <button class="btn-ghost" id="addSkinPhotoBtn">+ Photo</button>
-        </div>
-        <p class="hint">Gros plan du visage, même lumière, pour suivre l'évolution de ta peau.</p>
-        <input type="file" id="skinPhotoInput" accept="image/*" hidden />
-        <div id="skinGallery" class="photo-gallery"></div>
-
-        <h2 class="section-title">Analyse glow-up IA 🤖✨</h2>
-        <div class="ai-panel">
-          <p class="hint">Importe (ou prends) une ou plusieurs photos de ton visage : l'IA te donne un <b>score sur 10</b>, tes points forts et des conseils. Clé gratuite à activer dans <b>Paramètres ⚙️</b>. Analyse bienveillante, jamais un jugement, non médicale.</p>
-          <input type="file" id="glowPhotoInput" accept="image/*" multiple hidden />
-          <div class="glow-pick-row">
-            <button class="btn-ghost" id="glowPickBtn">📷 Ajouter des photos</button>
-            <button class="btn-primary" id="glowAnalyzeBtn" disabled>✨ Analyser</button>
-          </div>
-          <p class="hint">Astuce : ajoute plusieurs photos (face, profil, 3/4) pour que l'IA voie bien toute ta tête. Jusqu'à 4.</p>
-          <div id="glowThumbs" class="glow-thumbs"></div>
-          <div id="glowResult" class="ai-result"></div>
-          <button class="btn-ghost" id="glowSaveBtn" hidden>💾 Enregistrer le résultat en image</button>
-          <p class="ai-disclaimer">💜 Conseils bien-être bienveillants — ce n'est pas un avis médical, et tu es déjà bien comme tu es.</p>
         </div>
 
         <div class="row-between">
-          <h2 class="section-title no-margin">Soins & fréquences 🗓️</h2>
-          <button class="btn-ghost" id="addCareBtn">+ Soin</button>
+          <h3 class="s-title">Ton plan du jour</h3>
+          <span class="muted" id="planCount">0/0</span>
         </div>
-        <p class="hint">Coche quand c'est fait : l'app te dit quand le prochain soin arrive.</p>
-        <div id="careList" class="care-list"></div>
+        <div id="planList" class="task-list"></div>
 
-        <h2 class="section-title">Rappels peau intelligents 🔔</h2>
-        <p class="hint">Ajoute un rappel en un tap (modifiable ensuite dans Paramètres ⚙️).</p>
-        <div id="smartReminders" class="smart-reminders"></div>
+        <div class="glass eta-card" id="etaCard" hidden>
+          <span class="eta-emoji">⏳</span>
+          <div><b id="etaTitle">Objectif</b><p class="muted small" id="etaText"></p></div>
+        </div>
+      </section>
+
+      <!-- ANALYSE -->
+      <section class="view" data-view="analyse">
+        <div class="glass score-hero" id="scoreHero">
+          <div class="score-big"><b id="scoreGlobal">—</b><small>/10</small></div>
+          <div class="score-meta">
+            <div class="level-badge" id="curLevel">—</div>
+            <p class="muted small" id="scorePotential"></p>
+          </div>
+        </div>
+
+        <div id="aspectList" class="aspect-list"></div>
+
+        <h3 class="s-title">À améliorer en priorité</h3>
+        <div id="improveList" class="improve-list"></div>
+
+        <h3 class="s-title">Tes photos</h3>
+        <div class="photo3 small" id="analysePhotos"></div>
+
+        <div class="analyse-actions">
+          <button class="btn-glow" id="reanalyzeBtn">↻ Relancer l'analyse</button>
+          <button class="btn-ghost-g" id="shareCardBtn">📸 Carte à partager</button>
+        </div>
+        <p class="fineprint">💜 Analyse bienveillante d'auto-amélioration — pas un jugement, pas un avis médical. Tu pars déjà d'une bonne base.</p>
       </section>
 
       <!-- PROGRÈS -->
       <section class="view" data-view="progres">
-        <h2 class="section-title">Ta progression</h2>
+        <h3 class="s-title">Ta progression</h3>
         <div class="stat-grid">
-          <div class="stat"><span class="stat-num" id="pTotalDays">0</span><span class="stat-lbl">jours actifs</span></div>
-          <div class="stat"><span class="stat-num" id="pBestStreak">0</span><span class="stat-lbl">meilleure série</span></div>
-          <div class="stat"><span class="stat-num" id="pJournal">0</span><span class="stat-lbl">entrées journal</span></div>
-          <div class="stat"><span class="stat-num" id="pWorkouts">0</span><span class="stat-lbl">séances totales</span></div>
+          <div class="glass stat"><b id="stStreak">0</b><small>série 🔥</small></div>
+          <div class="glass stat"><b id="stBest">0</b><small>record</small></div>
+          <div class="glass stat"><b id="stDays">0</b><small>jours actifs</small></div>
+          <div class="glass stat"><b id="stRate">0%</b><small>régularité</small></div>
         </div>
-        <button class="btn-primary" id="shareStatsBtn">📸 Créer ma carte stats à partager</button>
-        <h2 class="section-title">Score des 14 derniers jours</h2>
-        <div id="scoreChart" class="chart"></div>
-        <h2 class="section-title">Humeur récente</h2>
-        <div id="moodChart" class="chart mood-chart"></div>
+
+        <h3 class="s-title">Cette semaine</h3>
+        <div class="glass card-pad"><div class="week" id="weekRow"></div></div>
+
+        <h3 class="s-title">30 derniers jours</h3>
+        <div class="glass card-pad"><div id="heatmap" class="heatmap"></div></div>
 
         <div class="row-between">
-          <h2 class="section-title no-margin">Corps & mensurations 📏</h2>
-          <button class="btn-ghost" id="addMeasureBtn">+ Mesure</button>
+          <h3 class="s-title">Photos d'évolution</h3>
+          <button class="btn-chip" id="addProgPhoto">+ Photo</button>
         </div>
-        <div class="measure-head" id="measureHead"></div>
-        <div id="weightChart" class="weight-chart"></div>
-
-        <h2 class="section-title">Badges 🏅</h2>
-        <div id="badgeGrid" class="badge-grid"></div>
-
-        <h2 class="section-title">Bilan IA de ma progression 🤖</h2>
-        <div class="ai-panel">
-          <p class="hint">L'IA analyse tes données (séries, poids, séances, humeur, peau…) et te fait un bilan motivant avec des conseils. <span id="aiProgressNoKey">Configure d'abord ta clé Gemini dans l'onglet Look ✨.</span></p>
-          <button class="btn-primary" id="aiAnalyzeProgress">✨ Faire le bilan de mon glow-up</button>
-          <div id="aiProgressResult" class="ai-result"></div>
-        </div>
-
-        <div class="row-between">
-          <h2 class="section-title no-margin">Photos de progression 📸</h2>
-          <button class="btn-ghost" id="addPhotoBtn">+ Photo</button>
-        </div>
-        <p class="hint">Prends une photo régulièrement (même angle, même lumière) pour voir ton évolution. Stockées uniquement sur ton appareil.</p>
-        <input type="file" id="photoInput" accept="image/*" hidden />
-        <div id="photoGallery" class="photo-gallery"></div>
+        <input type="file" id="progPhotoFile" accept="image/*" hidden />
+        <div id="progGallery" class="photo-gallery"></div>
       </section>
 
-      <!-- COACH — Smart Glow Up -->
-      <section class="view" data-view="coach">
-        <h2 class="section-title">Smart Glow Up 🤖</h2>
-        <p class="hint">Ton coach IA analyse ta semaine et adapte ton programme — en douceur, sans jamais te surcharger. (Clé Gemini gratuite dans Paramètres ⚙️.)</p>
-
-        <div id="coachBanner" class="coach-banner" hidden></div>
-
-        <h2 class="section-title">🎯 Mon profil coach</h2>
-        <div class="card">
-          <p class="hint">Plus tu en dis, plus ton coach s'adapte à toi. Ces infos restent sur ton appareil.</p>
-          <label class="jlabel">Mon objectif principal</label>
-          <input type="text" id="cpObjectif" maxlength="120" placeholder="Ex : physique athlétique + peau nette" />
-          <label class="jlabel">Temps dispo par jour</label>
-          <div class="coach-seg2" id="cpTemps"></div>
-          <label class="jlabel">Ce que j'aime / ce que j'évite (facultatif)</label>
-          <textarea id="cpPrefs" rows="2" placeholder="Ex : j'aime courir, pas fan des pompes, peu de temps le matin…"></textarea>
-          <button class="btn-primary" id="cpSave">Enregistrer mon profil</button>
-          <p class="saved-hint" id="cpSaved"></p>
+      <!-- PROFIL -->
+      <section class="view" data-view="profil">
+        <div class="glass profile-card">
+          <span class="me-ava big" id="pAvatar">😎</span>
+          <div><b id="pPseudo" class="pname">toi</b><p class="muted small" id="pLevel"></p><p class="muted small" id="pSince"></p></div>
         </div>
 
-        <h2 class="section-title">🗓️ Bilan de la semaine</h2>
-        <div class="card">
-          <p class="hint">Ton ressenti (difficultés, ce qui t'a plu, ton avis sur le programme) — facultatif mais utile :</p>
-          <textarea id="coachFeedback" rows="3" placeholder="Ex : semaine chargée, j'ai zappé le sport, mais la skincare ça allait…"></textarea>
-          <button class="btn-primary" id="coachReviewBtn">✨ Faire mon bilan &amp; adapter mon programme</button>
-          <div id="coachReviewResult" class="ai-result"></div>
-          <p class="ai-disclaimer">💜 Le coach n'augmente jamais excessivement ta charge et ne modifie rien sans ta validation.</p>
+        <h3 class="s-title">Analyse IA 🤖</h3>
+        <div class="glass card-pad">
+          <div id="aiKeyBlock">
+            <p class="muted small">Active l'analyse de tes photos et le plan sur-mesure. Clé <b>gratuite</b>, stockée <b>sur ton téléphone</b> uniquement.</p>
+            <div class="key-row">
+              <input type="password" id="aiKeyInput" placeholder="Colle ta clé Gemini" autocomplete="off" />
+              <button class="btn-chip" id="aiKeySave">OK</button>
+            </div>
+            <a class="link" href="https://aistudio.google.com/apikey" target="_blank" rel="noopener">🔑 Obtenir une clé gratuite →</a>
+          </div>
+          <div id="aiKeyReady" class="key-ready" hidden>
+            <span>✅ Clé IA active</span><button class="link-btn" id="aiKeyChange">changer</button>
+          </div>
         </div>
 
-        <h2 class="section-title">📊 Tableau de progression</h2>
-        <div id="coachDashboard"></div>
+        <h3 class="s-title">Notifications & flammes 🔔</h3>
+        <div class="glass card-pad">
+          <p class="muted small" id="notifState">Reçois un rappel chaque jour. Si tu zappes, tu perds ta flamme 🔥</p>
+          <button class="btn-ghost-g full" id="enableNotif">Activer les notifications</button>
+          <div id="reminderRows" class="reminder-rows"></div>
+          <button class="btn-chip full" id="addReminder">+ Ajouter un rappel</button>
+        </div>
 
-        <h2 class="section-title">💡 Mes inspirations gardées</h2>
-        <div id="coachInspirations"></div>
+        <h3 class="s-title">Mon profil</h3>
+        <div class="glass card-pad">
+          <label class="lbl">Avatar</label>
+          <div class="avatar-pick" id="pAvatars"></div>
+          <label class="lbl">Apparence</label>
+          <div class="seg" id="themeSeg">
+            <button data-theme="auto" class="active">Auto</button>
+            <button data-theme="dark">Sombre</button>
+            <button data-theme="light">Clair</button>
+          </div>
+          <button class="btn-ghost-g full" id="redoQuiz" style="margin-top:14px">↻ Refaire le questionnaire</button>
+        </div>
 
-        <h2 class="section-title">🕑 Historique des bilans</h2>
-        <div id="coachHistory"></div>
-
-        <button class="btn-ghost" id="coachAskBtn" style="width:100%;margin-top:14px">💬 Poser une question à mon coach</button>
+        <h3 class="s-title">Données 💾</h3>
+        <div class="glass card-pad">
+          <div class="backup-row">
+            <button class="btn-chip" id="exportBtn">⬇ Exporter</button>
+            <button class="btn-chip" id="importBtn">⬆ Importer</button>
+          </div>
+          <input type="file" id="importFile" accept="application/json,.json" hidden />
+          <button class="btn-danger full" id="resetBtn" style="margin-top:12px">Tout réinitialiser</button>
+        </div>
+        <p class="fineprint">Mogup · tes données vivent sur cet appareil</p>
       </section>
-
     </main>
 
-    <!-- Bottom nav -->
-    <nav class="tabbar">
+    <nav class="tabbar glass">
       <button class="tab active" data-tab="accueil"><span>🏠</span>Accueil</button>
-      <button class="tab" data-tab="routine"><span>📋</span>Routine</button>
-      <button class="tab" data-tab="habitudes"><span>✅</span>Habitudes</button>
-      <button class="tab" data-tab="training"><span>🏋️</span>Sport</button>
-      <button class="tab" data-tab="mental"><span>🧠</span>Mental</button>
-      <button class="tab" data-tab="look"><span>✨</span>Look</button>
+      <button class="tab" data-tab="analyse"><span>⭐</span>Analyse</button>
       <button class="tab" data-tab="progres"><span>📈</span>Progrès</button>
-      <button class="tab" data-tab="coach"><span>🤖</span>Coach</button>
+      <button class="tab" data-tab="profil"><span>👤</span>Profil</button>
     </nav>
   </div>
 
-  <!-- Panneau Paramètres -->
-  <div class="modal-overlay" id="settingsOverlay">
-    <div class="modal settings-modal">
-      <div class="sheet-handle"></div>
-      <div class="settings-head">
-        <h3>Paramètres ⚙️</h3>
-        <button class="icon-btn" id="settingsClose" aria-label="Fermer">✕</button>
-      </div>
-      <button class="settings-row" id="chatBtn">
-        <span class="sr-emoji">💬</span>
-        <span class="sr-txt"><b>Coach IA</b><small>Discuter, planifier, s'organiser</small></span>
-        <span class="sr-arrow">›</span>
-      </button>
-      <button class="settings-row" id="settingsBtn">
-        <span class="sr-emoji">🔔</span>
-        <span class="sr-txt"><b>Rappels &amp; notifications</b><small>Gérer tes rappels quotidiens</small></span>
-        <span class="sr-arrow">›</span>
-      </button>
-
-      <div class="settings-section">
-        <h2 class="section-title">Clé IA — Google Gemini 🤖</h2>
-        <div class="ai-panel">
-          <div id="aiKeyBlock">
-            <p class="hint">Active le Coach IA et les analyses (peau, progrès). La clé est <b>gratuite</b> et reste <b>sur ton appareil</b> — jamais envoyée ailleurs qu'à Google.</p>
-            <div class="ai-key-row">
-              <input type="password" id="aiKeyInput" placeholder="Colle ta clé API Gemini ici" autocomplete="off" />
-              <button class="btn-ghost" id="aiKeySave">OK</button>
-            </div>
-            <a class="ai-link" id="aiKeyGet" href="https://aistudio.google.com/apikey" target="_blank" rel="noopener">🔑 Obtenir une clé gratuite (Google AI Studio)</a>
-          </div>
-          <div id="aiKeyReady" class="ai-key-ready" hidden>
-            <span class="ai-ok">✅ Clé configurée</span>
-            <button class="ai-link-btn" id="aiKeyChange">changer</button>
-          </div>
-        </div>
-      </div>
-
-      <div class="danger-zone">
-        <h2 class="section-title">Sauvegarde 💾</h2>
-        <p class="hint">Exporte toutes tes données dans un fichier (poids, habitudes, photos, badges…) pour les sauvegarder ou changer d'appareil.</p>
-        <div class="backup-row">
-          <button class="btn-ghost" id="exportBtn">⬇ Exporter mes données</button>
-          <button class="btn-ghost" id="importBtn">⬆ Importer</button>
-        </div>
-        <input type="file" id="importInput" accept="application/json,.json" hidden />
-        <button class="btn-danger" id="resetBtn">Réinitialiser toutes mes données</button>
+  <!-- Modal rappel -->
+  <div class="overlay" id="reminderModal">
+    <div class="sheet glass">
+      <div class="handle"></div>
+      <h3>Nouveau rappel</h3>
+      <input type="text" id="remLabel" placeholder="Ex : Skincare du soir" maxlength="40" />
+      <label class="lbl">Heure</label>
+      <input type="time" id="remTime" value="20:00" />
+      <div class="sheet-actions">
+        <button class="btn-ghost-g" id="remCancel">Annuler</button>
+        <button class="btn-glow" id="remSave">Ajouter</button>
       </div>
     </div>
   </div>
 
-  <!-- Modal ajout habitude -->
-  <div class="modal-overlay" id="habitModal">
-    <div class="modal">
-      <h3>Nouvelle habitude</h3>
-      <input type="text" id="habitInput" placeholder="Ex : Boire 2L d'eau" maxlength="40" />
-      <div class="modal-emojis" id="habitEmojis"></div>
-      <div class="modal-actions">
-        <button class="btn-ghost" id="cancelHabit">Annuler</button>
-        <button class="btn-primary" id="confirmHabit">Ajouter</button>
-      </div>
-    </div>
-  </div>
-
-  <!-- Modal mesure -->
-  <div class="modal-overlay" id="measureModal">
-    <div class="modal">
-      <h3>Nouvelle mesure 📏</h3>
-      <label class="jlabel">Poids (kg)</label>
-      <input type="number" id="mPoids" inputmode="decimal" step="0.1" placeholder="Ex : 72.5" />
-      <label class="jlabel">Taille (cm) — pour calculer l'IMC</label>
-      <input type="number" id="mTaille" inputmode="numeric" placeholder="Ex : 178" />
-      <label class="jlabel">Tour de taille (cm) — optionnel</label>
-      <input type="number" id="mWaist" inputmode="decimal" placeholder="Ex : 82" />
-      <label class="jlabel">Tour de bras (cm) — optionnel</label>
-      <input type="number" id="mBras" inputmode="decimal" placeholder="Ex : 35" />
-      <div class="modal-actions">
-        <button class="btn-ghost" id="cancelMeasure">Annuler</button>
-        <button class="btn-primary" id="confirmMeasure">Enregistrer</button>
-      </div>
-    </div>
-  </div>
-
-  <!-- Modal soin -->
-  <div class="modal-overlay" id="careModal">
-    <div class="modal">
-      <h3>Nouveau soin 🗓️</h3>
-      <input type="text" id="careName" placeholder="Ex : Coupe de cheveux" maxlength="40" />
-      <div class="modal-emojis" id="careEmojis"></div>
-      <label class="jlabel">Fréquence : tous les combien de jours ?</label>
-      <input type="number" id="careEvery" inputmode="numeric" min="1" placeholder="Ex : 28" />
-      <div class="modal-actions">
-        <button class="btn-ghost" id="cancelCare">Annuler</button>
-        <button class="btn-primary" id="confirmCare">Ajouter</button>
-      </div>
-    </div>
-  </div>
-
-  <!-- Modal rappels / notifications -->
-  <div class="modal-overlay" id="reminderModal">
-    <div class="modal">
-      <h3>Rappels & notifications 🔔</h3>
-      <p class="hint" id="notifState">Active les notifications pour recevoir tes rappels quotidiens.</p>
-      <button class="btn-ghost" id="enableNotifBtn" style="width:100%">Activer les notifications</button>
-      <div id="reminderRows" class="reminder-rows"></div>
-      <button class="btn-ghost" id="addReminderBtn" style="width:100%;margin-top:4px">+ Ajouter un rappel</button>
-      <button class="btn-ghost" id="testNotifBtn" style="width:100%;margin-top:8px">Tester la notification</button>
-      <p class="hint" style="margin-top:10px">Astuce : installe l'app (« Ajouter à l'écran d'accueil ») pour des rappels plus fiables. Les rappels se déclenchent quand l'app est ouverte ou en arrière-plan.</p>
-      <div class="modal-actions">
-        <button class="btn-primary" id="closeReminder">Terminé</button>
-      </div>
-    </div>
-  </div>
-
-  <!-- Overlay Coach caméra -->
-  <div class="coach-overlay" id="coachOverlay">
-    <div class="coach-head">
-      <button class="icon-btn light" id="coachClose" aria-label="Fermer">✕</button>
-      <div class="coach-seg" id="coachExo"></div>
-    </div>
-    <div class="coach-stage">
-      <video id="coachVideo" playsinline muted></video>
-      <canvas id="coachCanvas"></canvas>
-      <div class="coach-hud">
-        <div class="coach-count" id="coachCount">0</div>
-        <div class="coach-feedback" id="coachFeedback">Choisis un exercice puis démarre la caméra</div>
-      </div>
-    </div>
-    <p class="coach-status" id="coachStatus"></p>
-    <div class="coach-controls">
-      <button class="btn-ghost light" id="coachStart">▶ Démarrer la caméra</button>
-      <button class="btn-ghost light" id="coachReset">↺ Reset</button>
-      <button class="btn-primary" id="coachLog">Valider (0)</button>
-    </div>
-  </div>
-
-  <!-- Visionneuse photo -->
-  <div class="photo-viewer" id="photoViewer">
-    <button class="icon-btn light" id="photoViewerClose" aria-label="Fermer">✕</button>
-    <img id="photoViewerImg" alt="Photo de progression" />
-    <div class="photo-viewer-bar">
-      <span id="photoViewerDate"></span>
-      <button class="btn-danger" id="photoDeleteBtn" style="width:auto;padding:8px 16px">Supprimer</button>
-    </div>
+  <!-- Visionneuse / carte partage -->
+  <div class="viewer" id="viewer">
+    <button class="icon-btn-l" id="viewerClose" aria-label="Fermer">✕</button>
+    <img id="viewerImg" alt="" />
+    <div class="viewer-bar" id="viewerBar"></div>
   </div>
 
   <div id="toast" class="toast"></div>
 
-  <!-- Chat IA plein écran -->
-  <div class="chat-overlay" id="chatOverlay">
-    <div class="chat-head">
-      <div class="chat-title"><span class="chat-ava">🤖</span><div><b>Coach Mogup</b><small>IA organisation & glow-up</small></div></div>
-      <div class="chat-head-actions">
-        <button class="ai-link-btn" id="chatClear" title="Nouvelle conversation">effacer</button>
-        <button class="icon-btn" id="chatClose" aria-label="Fermer">✕</button>
-      </div>
-    </div>
-    <div class="chat-messages" id="chatMessages"></div>
-    <div class="chat-suggests" id="chatSuggests"></div>
-    <form class="chat-input" id="chatForm">
-      <input type="text" id="chatText" placeholder="Demande-moi un planning, une routine, un conseil…" autocomplete="off" />
-      <button type="submit" id="chatSend" aria-label="Envoyer">➤</button>
-    </form>
-  </div>
-
   <script src="app.js"></script>
-  <script src="ai.js"></script>
-  <script type="module" src="coach.js"></script>
 </body>
 </html>
