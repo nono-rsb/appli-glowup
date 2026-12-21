@@ -33,7 +33,7 @@ function aiFormat(text) {
   }).join("\n");
 }
 
-async function geminiGenerate(parts) {
+async function geminiGenerate(parts, genConfig) {
   const key = aiGetKey();
   if (!key) throw new Error("NO_KEY");
   const url = `https://generativelanguage.googleapis.com/v1beta/models/${AI_MODEL}:generateContent?key=${encodeURIComponent(key)}`;
@@ -42,7 +42,7 @@ async function geminiGenerate(parts) {
     res = await fetch(url, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ contents: [{ parts }], generationConfig: { temperature: 0.7, maxOutputTokens: 600 } }),
+      body: JSON.stringify({ contents: [{ parts }], generationConfig: Object.assign({ temperature: 0.7, maxOutputTokens: 600 }, genConfig || {}) }),
     });
   } catch (e) { throw new Error("NETWORK"); }
   if (!res.ok) {
@@ -72,37 +72,207 @@ function aiShowError(el, err) {
   el.textContent = msg;
 }
 
-/* ---------- Analyse de la peau ---------- */
-const SKIN_PROMPT =
-`Tu es un coach beauté et bien-être chaleureux et bienveillant, en français.
-On te montre une photo de la peau du visage de la personne.
-Donne une analyse COURTE et encourageante avec exactement ce format :
-## Points positifs
-(2-3 points)
-## Conseils skincare
-(2-3 conseils concrets et réalistes : nettoyage, hydratation, SPF, etc.)
-## Habitude bien-être
-(1 conseil lifestyle : sommeil, eau, alimentation ou stress)
-Règles : reste positif et non-jugeant, ne note JAMAIS l'apparence, aucun diagnostic médical, utilise des émojis, maximum 150 mots.`;
+/* ---------- Analyse glow-up (photo visage → score /10 + carte image) ---------- */
+const GLOW_PROMPT =
+`Tu es un coach glow-up chaleureux et bienveillant, en français. On te montre une photo du visage de la personne — c'est elle-même qui se note pour progresser.
+Donne une évaluation ENCOURAGEANTE orientée SOIN et POTENTIEL d'amélioration (jamais un jugement de beauté).
+Réponds UNIQUEMENT en JSON valide, sans texte autour, avec exactement ce schéma :
+{
+ "global": number,
+ "criteres": [
+   {"nom":"Peau","note":number},
+   {"nom":"Soin & grooming","note":number},
+   {"nom":"Fraîcheur & vitalité","note":number},
+   {"nom":"Allure & style","note":number}
+ ],
+ "points_forts": [string, string],
+ "conseils": [string, string, string],
+ "resume": string
+}
+Règles : toutes les notes sont sur 10 (une décimale possible), bienveillantes et plutôt généreuses ; note le soin et le potentiel, pas la beauté ; reste positif et non-jugeant ; aucun diagnostic médical ; pas d'émojis dans le JSON ; "resume" = une phrase motivante de 15 mots maximum ; français.`;
 
-async function aiAnalyzeSkin() {
-  const el = $("#aiSkinResult");
-  if (!aiGetKey()) { aiShowError(el, new Error("NO_KEY")); return; }
-  if (typeof skinPhotos === "undefined" || !skinPhotos.length) {
-    el.className = "ai-result filled";
-    el.textContent = "📷 Ajoute d'abord une photo peau (section ci-dessus) pour l'analyser.";
-    return;
+let glowPhoto = null;        // { mime, b64, dataUrl }
+let glowLastAnalysis = null; // dernier objet d'analyse (pour la carte image)
+
+function glowEsc(s) { return String(s == null ? "" : s).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;"); }
+function glowClamp(n) { n = parseFloat(n); if (isNaN(n)) n = 0; return Math.max(0, Math.min(10, n)); }
+function glowFmt(n) { const v = glowClamp(n); return (Math.round(v * 10) / 10).toString().replace(".", ","); }
+
+/* Charge un fichier image en dataURL JPEG redimensionné (max 1024px) */
+function glowLoadFile(file) {
+  return new Promise((resolve, reject) => {
+    const r = new FileReader();
+    r.onerror = () => reject(new Error("READ"));
+    r.onload = () => {
+      const img = new Image();
+      img.onerror = () => reject(new Error("IMG"));
+      img.onload = () => {
+        const max = 1024;
+        let w = img.naturalWidth, h = img.naturalHeight;
+        const scale = Math.min(1, max / Math.max(w, h));
+        w = Math.round(w * scale); h = Math.round(h * scale);
+        const c = document.createElement("canvas"); c.width = w; c.height = h;
+        c.getContext("2d").drawImage(img, 0, 0, w, h);
+        resolve(c.toDataURL("image/jpeg", 0.85));
+      };
+      img.src = r.result;
+    };
+    r.readAsDataURL(file);
+  });
+}
+
+async function glowPick(file) {
+  if (!file) return;
+  try {
+    const dataUrl = await glowLoadFile(file);
+    const m = /^data:(image\/[\w+.-]+);base64,(.+)$/.exec(dataUrl);
+    if (!m) throw new Error("IMG");
+    glowPhoto = { mime: m[1], b64: m[2], dataUrl };
+    const prev = $("#glowPreview"), img = $("#glowPreviewImg");
+    img.src = dataUrl; prev.hidden = false;
+    $("#glowAnalyzeBtn").disabled = false;
+    $("#glowResult").className = "ai-result"; $("#glowResult").innerHTML = "";
+    $("#glowSaveBtn").hidden = true;
+    glowLastAnalysis = null;
+  } catch (e) { toast("Image illisible, essaie-en une autre"); }
+}
+
+function glowParse(txt) {
+  let t = (txt || "").trim();
+  const fence = t.match(/```(?:json)?\s*([\s\S]*?)```/i);
+  if (fence) t = fence[1].trim();
+  const s = t.indexOf("{"), e = t.lastIndexOf("}");
+  if (s >= 0 && e > s) t = t.slice(s, e + 1);
+  return JSON.parse(t);
+}
+
+function glowRenderResult(data) {
+  const el = $("#glowResult");
+  const crit = Array.isArray(data.criteres) ? data.criteres : [];
+  const pf = Array.isArray(data.points_forts) ? data.points_forts : [];
+  const cs = Array.isArray(data.conseils) ? data.conseils : [];
+  let html = `<div class="glow-score"><div class="glow-score-num">${glowFmt(data.global)}<span>/10</span></div><div class="glow-score-lbl">Score glow-up</div></div>`;
+  if (crit.length) {
+    html += `<div class="glow-crit">` + crit.map(c =>
+      `<div class="gc"><span class="gc-n">${glowEsc(c.nom)}</span><span class="gc-bar"><i style="width:${glowClamp(c.note) * 10}%"></i></span><span class="gc-v">${glowFmt(c.note)}</span></div>`
+    ).join("") + `</div>`;
   }
-  const photo = skinPhotos[0];
-  const m = /^data:(image\/[\w+.-]+);base64,(.+)$/.exec(photo.data || "");
-  if (!m) { el.className = "ai-result filled"; el.textContent = "Photo illisible, réessaie avec une autre."; return; }
-  const btn = $("#aiAnalyzeSkin"); btn.disabled = true;
+  if (pf.length) html += `<h5>✅ Points forts</h5><ul>` + pf.map(p => `<li>${glowEsc(p)}</li>`).join("") + `</ul>`;
+  if (cs.length) html += `<h5>💡 Conseils</h5><ul>` + cs.map(p => `<li>${glowEsc(p)}</li>`).join("") + `</ul>`;
+  if (data.resume) html += `<p class="glow-resume">« ${glowEsc(data.resume)} »</p>`;
+  el.className = "ai-result filled glow-rich";
+  el.innerHTML = html;
+}
+
+async function glowAnalyze() {
+  const el = $("#glowResult");
+  if (!aiGetKey()) { aiShowError(el, new Error("NO_KEY")); return; }
+  if (!glowPhoto) { el.className = "ai-result filled"; el.textContent = "📷 Choisis d'abord une photo."; return; }
+  const btn = $("#glowAnalyzeBtn"); btn.disabled = true;
+  $("#glowSaveBtn").hidden = true;
   aiShowLoading(el);
   try {
-    const txt = await geminiGenerate([{ text: SKIN_PROMPT }, { inline_data: { mime_type: m[1], data: m[2] } }]);
-    aiShowResult(el, txt);
+    const txt = await geminiGenerate(
+      [{ text: GLOW_PROMPT }, { inline_data: { mime_type: glowPhoto.mime, data: glowPhoto.b64 } }],
+      { temperature: 0.4, maxOutputTokens: 700, response_mime_type: "application/json" }
+    );
+    let data; try { data = glowParse(txt); } catch { data = null; }
+    if (!data || typeof data.global === "undefined") { aiShowResult(el, txt); }
+    else { glowLastAnalysis = data; glowRenderResult(data); $("#glowSaveBtn").hidden = false; }
   } catch (e) { aiShowError(el, e); }
   finally { btn.disabled = false; }
+}
+
+/* Carte image : photo du visage + score + critères + résumé */
+function glowLoadImg(src) {
+  return new Promise((res, rej) => { const i = new Image(); i.onload = () => res(i); i.onerror = rej; i.src = src; });
+}
+function glowRoundRect(x, X, Y, w, h, r) { x.beginPath(); x.moveTo(X + r, Y); x.arcTo(X + w, Y, X + w, Y + h, r); x.arcTo(X + w, Y + h, X, Y + h, r); x.arcTo(X, Y + h, X, Y, r); x.arcTo(X, Y, X + w, Y, r); x.closePath(); }
+
+async function glowSaveCard() {
+  if (!glowLastAnalysis || !glowPhoto) { toast("Analyse d'abord une photo"); return; }
+  const data = glowLastAnalysis;
+  const W = 1080, H = 1500;
+  const c = document.createElement("canvas"); c.width = W; c.height = H;
+  const x = c.getContext("2d");
+  // Fond dégradé aurora
+  const g = x.createLinearGradient(0, 0, W, H);
+  g.addColorStop(0, "#2fe0c8"); g.addColorStop(0.5, "#7c5cff"); g.addColorStop(1, "#ff5ca8");
+  x.fillStyle = g; x.fillRect(0, 0, W, H);
+  const pad = 56;
+  x.fillStyle = "rgba(10,11,17,0.93)";
+  glowRoundRect(x, pad, pad, W - 2 * pad, H - 2 * pad, 46); x.fill();
+
+  x.textAlign = "center";
+  const tg = x.createLinearGradient(W / 2 - 230, 0, W / 2 + 230, 0);
+  tg.addColorStop(0, "#2fe0c8"); tg.addColorStop(0.5, "#b9a5ff"); tg.addColorStop(1, "#ff5ca8");
+  x.fillStyle = tg; x.font = "900 60px -apple-system, Segoe UI, Roboto, sans-serif";
+  x.fillText("Mogup ✦", W / 2, 150);
+  x.fillStyle = "#a0a0b2"; x.font = "500 30px -apple-system, Segoe UI, Roboto, sans-serif";
+  x.fillText("Analyse glow-up", W / 2, 198);
+
+  // Photo (carré arrondi, cover)
+  const ps = 520, px = (W - ps) / 2, py = 236;
+  try {
+    const img = await glowLoadImg(glowPhoto.dataUrl);
+    const iw = img.naturalWidth, ih = img.naturalHeight, s = Math.max(ps / iw, ps / ih);
+    const dw = iw * s, dh = ih * s, dx = px + (ps - dw) / 2, dy = py + (ps - dh) / 2;
+    x.save(); glowRoundRect(x, px, py, ps, ps, 36); x.clip();
+    x.drawImage(img, dx, dy, dw, dh);
+    x.restore();
+    x.lineWidth = 3; x.strokeStyle = "rgba(255,255,255,0.14)"; glowRoundRect(x, px, py, ps, ps, 36); x.stroke();
+  } catch {}
+
+  // Score
+  let y = py + ps + 96;
+  x.textAlign = "center";
+  x.fillStyle = tg; x.font = "900 110px -apple-system, Segoe UI, Roboto, sans-serif";
+  x.fillText(glowFmt(data.global) + "/10", W / 2, y);
+  x.fillStyle = "#8a8a9e"; x.font = "600 26px -apple-system, Segoe UI, Roboto, sans-serif";
+  x.fillText("SCORE GLOW-UP", W / 2, y + 42);
+
+  // Critères (barres)
+  const crit = Array.isArray(data.criteres) ? data.criteres.slice(0, 4) : [];
+  let cy = y + 96;
+  const bx = 150, bw = W - 2 * bx;
+  x.textAlign = "left";
+  crit.forEach(cr => {
+    x.fillStyle = "#cfcfe0"; x.font = "600 27px -apple-system, Segoe UI, Roboto, sans-serif";
+    x.fillText(String(cr.nom == null ? "" : cr.nom), bx, cy);
+    x.textAlign = "right"; x.fillStyle = "#fff"; x.font = "700 27px -apple-system, Segoe UI, Roboto, sans-serif";
+    x.fillText(glowFmt(cr.note), bx + bw, cy); x.textAlign = "left";
+    const by = cy + 16;
+    x.fillStyle = "rgba(255,255,255,0.08)"; glowRoundRect(x, bx, by, bw, 14, 7); x.fill();
+    const bg = x.createLinearGradient(bx, 0, bx + bw, 0);
+    bg.addColorStop(0, "#5ad9c8"); bg.addColorStop(0.5, "#9b86ff"); bg.addColorStop(1, "#ff7ab8");
+    x.fillStyle = bg; glowRoundRect(x, bx, by, Math.max(14, bw * glowClamp(cr.note) / 10), 14, 7); x.fill();
+    cy += 74;
+  });
+
+  // Résumé
+  if (data.resume) {
+    x.textAlign = "center"; x.fillStyle = "#c9c9d8"; x.font = "italic 500 28px -apple-system, Segoe UI, Roboto, sans-serif";
+    const words = ("« " + data.resume + " »").split(" "); let line = "", ly = cy + 26;
+    words.forEach(wd => { if ((line + wd).length > 42) { x.fillText(line.trim(), W / 2, ly); line = ""; ly += 40; } line += wd + " "; });
+    x.fillText(line.trim(), W / 2, ly);
+  }
+
+  x.textAlign = "center"; x.fillStyle = "#6b6b80"; x.font = "500 26px -apple-system, Segoe UI, Roboto, sans-serif";
+  x.fillText("nono-rsb.github.io/appli-glowup", W / 2, H - pad - 34);
+
+  c.toBlob(async (blob) => {
+    if (!blob) { toast("Génération impossible"); return; }
+    const file = new File([blob], "mogup-glowup.png", { type: "image/png" });
+    if (navigator.canShare && navigator.canShare({ files: [file] })) {
+      try { await navigator.share({ files: [file], title: "Mon analyse glow-up ✨" }); return; } catch {}
+    }
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = url; a.download = "mogup-glowup-" + (typeof todayKey === "function" ? todayKey() : "") + ".png";
+    document.body.appendChild(a); a.click(); a.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 1500);
+    toast("Image enregistrée 📸");
+  }, "image/png");
 }
 
 /* ---------- Bilan de progression ---------- */
@@ -174,8 +344,13 @@ async function aiAnalyzeProgress() {
   if (input) input.addEventListener("keydown", e => { if (e.key === "Enter") save.click(); });
   const change = $("#aiKeyChange");
   if (change) change.addEventListener("click", () => { aiSetKey(""); aiRenderKeyState(); });
-  const sk = $("#aiAnalyzeSkin"); if (sk) sk.addEventListener("click", aiAnalyzeSkin);
   const pr = $("#aiAnalyzeProgress"); if (pr) pr.addEventListener("click", aiAnalyzeProgress);
+  // Analyse glow-up (import photo + score + carte image)
+  const gPick = $("#glowPickBtn"), gInput = $("#glowPhotoInput");
+  if (gPick && gInput) gPick.addEventListener("click", () => gInput.click());
+  if (gInput) gInput.addEventListener("change", e => { glowPick(e.target.files[0]); e.target.value = ""; });
+  const gAna = $("#glowAnalyzeBtn"); if (gAna) gAna.addEventListener("click", glowAnalyze);
+  const gSave = $("#glowSaveBtn"); if (gSave) gSave.addEventListener("click", glowSaveCard);
   aiRenderKeyState();
 })();
 

@@ -466,6 +466,27 @@ textarea:focus, .modal input:focus { outline: none; border-color: var(--accent);
 .ai-disclaimer { font-size: 11px; color: var(--txt-dim); line-height: 1.5; }
 .ai-result h5 { font-size: 13.5px; margin: 8px 0 3px; color: var(--accent-2); }
 
+/* Analyse glow-up (import + score) */
+.glow-pick-row { display: flex; gap: 8px; }
+.glow-pick-row .btn-ghost { flex: 1; }
+.glow-pick-row .btn-primary { flex: 1; margin-top: 0; }
+.glow-preview img { width: 100%; max-height: 300px; object-fit: cover; border-radius: 14px; border: 1px solid var(--line); display: block; }
+#glowSaveBtn { width: 100%; margin-top: 2px; }
+.glow-rich { white-space: normal; }
+.glow-rich ul { margin: 2px 0 4px; padding-left: 18px; }
+.glow-rich li { font-size: 13px; line-height: 1.5; margin-bottom: 2px; }
+.glow-score { display: flex; flex-direction: column; align-items: center; margin: 2px 0 10px; }
+.glow-score-num { font-size: 46px; font-weight: 900; line-height: 1; background: var(--grad); -webkit-background-clip: text; background-clip: text; color: transparent; }
+.glow-score-num span { font-size: 20px; -webkit-text-fill-color: var(--txt-dim); color: var(--txt-dim); }
+.glow-score-lbl { font-size: 10.5px; color: var(--txt-dim); text-transform: uppercase; letter-spacing: 1.5px; margin-top: 5px; }
+.glow-crit { display: flex; flex-direction: column; gap: 9px; margin: 4px 0 6px; }
+.gc { display: flex; align-items: center; gap: 10px; font-size: 12.5px; }
+.gc-n { width: 118px; color: var(--txt-dim); flex: 0 0 auto; }
+.gc-bar { flex: 1; height: 8px; background: var(--card-2); border-radius: 20px; overflow: hidden; }
+.gc-bar i { display: block; height: 100%; background: var(--grad); border-radius: 20px; }
+.gc-v { width: 32px; text-align: right; font-weight: 700; }
+.glow-resume { font-style: italic; color: var(--txt-dim); font-size: 13px; margin-top: 8px; text-align: center; line-height: 1.5; }
+
 /* Parcours lookmaxing */
 .path-progress { display: flex; align-items: center; gap: 12px; margin: 4px 0 14px; }
 .look-path { display: flex; flex-direction: column; gap: 14px; }

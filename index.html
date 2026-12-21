@@ -214,15 +214,21 @@
           <button class="btn-ghost" id="addSkinPhotoBtn">+ Photo</button>
         </div>
         <p class="hint">Gros plan du visage, même lumière, pour suivre l'évolution de ta peau.</p>
-        <input type="file" id="skinPhotoInput" accept="image/*" capture="user" hidden />
+        <input type="file" id="skinPhotoInput" accept="image/*" hidden />
         <div id="skinGallery" class="photo-gallery"></div>
 
-        <h2 class="section-title">Coach IA — analyse peau 🤖</h2>
+        <h2 class="section-title">Analyse glow-up IA 🤖✨</h2>
         <div class="ai-panel">
-          <p class="hint">Analyse ta dernière photo peau avec l'IA Google Gemini (gratuite). Configure ta clé une seule fois dans <b>Paramètres ⚙️</b> — elle reste sur ton appareil.</p>
-          <button class="btn-primary" id="aiAnalyzeSkin">✨ Analyser ma dernière photo peau</button>
-          <div id="aiSkinResult" class="ai-result"></div>
-          <p class="ai-disclaimer">💜 Conseils bien-être généraux et bienveillants — ce n'est pas un avis médical, et tu es déjà bien comme tu es. Pour un souci de peau, vois un·e dermatologue.</p>
+          <p class="hint">Importe (ou prends) une photo de ton visage : l'IA te donne un <b>score sur 10</b>, tes points forts et des conseils. Clé gratuite à activer dans <b>Paramètres ⚙️</b>. Analyse bienveillante, jamais un jugement, non médicale.</p>
+          <input type="file" id="glowPhotoInput" accept="image/*" hidden />
+          <div class="glow-pick-row">
+            <button class="btn-ghost" id="glowPickBtn">📷 Choisir une photo</button>
+            <button class="btn-primary" id="glowAnalyzeBtn" disabled>✨ Analyser</button>
+          </div>
+          <div id="glowPreview" class="glow-preview" hidden><img id="glowPreviewImg" alt="Photo à analyser" /></div>
+          <div id="glowResult" class="ai-result"></div>
+          <button class="btn-ghost" id="glowSaveBtn" hidden>💾 Enregistrer le résultat en image</button>
+          <p class="ai-disclaimer">💜 Conseils bien-être bienveillants — ce n'est pas un avis médical, et tu es déjà bien comme tu es.</p>
         </div>
 
         <div class="row-between">
@@ -233,7 +239,7 @@
         <div id="careList" class="care-list"></div>
 
         <h2 class="section-title">Rappels peau intelligents 🔔</h2>
-        <p class="hint">Ajoute un rappel en un tap (modifiable ensuite dans 🔔 en haut).</p>
+        <p class="hint">Ajoute un rappel en un tap (modifiable ensuite dans Paramètres ⚙️).</p>
         <div id="smartReminders" class="smart-reminders"></div>
       </section>
 
@@ -274,7 +280,7 @@
           <button class="btn-ghost" id="addPhotoBtn">+ Photo</button>
         </div>
         <p class="hint">Prends une photo régulièrement (même angle, même lumière) pour voir ton évolution. Stockées uniquement sur ton appareil.</p>
-        <input type="file" id="photoInput" accept="image/*" capture="environment" hidden />
+        <input type="file" id="photoInput" accept="image/*" hidden />
         <div id="photoGallery" class="photo-gallery"></div>
       </section>
 
