@@ -72,6 +72,7 @@ function blankState(){
     bestStreak:0,
     reminders:[],
     progPhotos:[],                // [{id,data,date}]
+    nutrition:{profile:null,target:null,log:{}},  // profile:{poids,taille,but}; log:{iso:[{id,emoji,nom,kcal}]}
     theme:"auto"
   };
 }
@@ -469,6 +470,7 @@ function renderApp(){
   applyTheme();
   renderTopbar();
   renderAccueil();
+  renderRepas();
   renderAnalyse();
   renderProgres();
   renderProfil();
@@ -706,6 +708,195 @@ $("importFile").onchange=function(e){
 $("resetBtn").onclick=function(){
   if(!confirm("Tout réinitialiser ? Compte, photos et progrès seront effacés (clé IA conservée).")) return;
   state=blankState(); save(); wPicked=AVATARS[0]; showStage(); toast("Réinitialisé");
+};
+
+/* ===================================================================
+   REPAS / CALORIES
+   =================================================================== */
+var FOOD_DB=[
+  // Légumes
+  {c:"Légumes",e:"🥗",n:"Salade verte (bol)",k:40},{c:"Légumes",e:"🍅",n:"Tomates (100g)",k:20},
+  {c:"Légumes",e:"🥦",n:"Brocoli (100g)",k:35},{c:"Légumes",e:"🥕",n:"Carottes (100g)",k:40},
+  {c:"Légumes",e:"🥒",n:"Concombre (100g)",k:15},{c:"Légumes",e:"🫑",n:"Poivron (100g)",k:30},
+  {c:"Légumes",e:"🥔",n:"Pommes de terre (150g)",k:130},{c:"Légumes",e:"🫘",n:"Haricots/légumineuses (100g)",k:120},
+  // Fruits
+  {c:"Fruits",e:"🍎",n:"Pomme",k:80},{c:"Fruits",e:"🍌",n:"Banane",k:105},{c:"Fruits",e:"🍊",n:"Orange",k:60},
+  {c:"Fruits",e:"🍓",n:"Fraises (100g)",k:35},{c:"Fruits",e:"🍇",n:"Raisin (100g)",k:70},{c:"Fruits",e:"🥝",n:"Kiwi",k:45},
+  // Féculents
+  {c:"Féculents",e:"🍚",n:"Riz cuit (150g)",k:200},{c:"Féculents",e:"🍝",n:"Pâtes cuites (150g)",k:220},
+  {c:"Féculents",e:"🍞",n:"Pain (2 tranches)",k:160},{c:"Féculents",e:"🥖",n:"Baguette (demi)",k:280},
+  {c:"Féculents",e:"🥐",n:"Croissant",k:230},{c:"Féculents",e:"🫓",n:"Wrap / tortilla",k:150},
+  // Protéines
+  {c:"Protéines",e:"🍗",n:"Poulet (100g)",k:165},{c:"Protéines",e:"🥩",n:"Steak de bœuf (100g)",k:250},
+  {c:"Protéines",e:"🐟",n:"Poisson (100g)",k:140},{c:"Protéines",e:"🥚",n:"Œuf",k:78},
+  {c:"Protéines",e:"🧀",n:"Fromage (30g)",k:110},{c:"Protéines",e:"🫛",n:"Tofu (100g)",k:120},
+  {c:"Protéines",e:"🥜",n:"Beurre de cacahuète (càs)",k:95},
+  // Fast-food
+  {c:"Fast-food",e:"🍔",n:"Cheeseburger",k:300},{c:"Fast-food",e:"🍔",n:"Big burger (double)",k:560},
+  {c:"Fast-food",e:"🍟",n:"Frites (moyennes)",k:340},{c:"Fast-food",e:"🍕",n:"Pizza (1 part)",k:285},
+  {c:"Fast-food",e:"🌭",n:"Hot-dog",k:290},{c:"Fast-food",e:"🥙",n:"Kebab",k:600},
+  {c:"Fast-food",e:"🍗",n:"Nuggets (6)",k:270},{c:"Fast-food",e:"🌮",n:"Tacos",k:480},
+  {c:"Fast-food",e:"🥪",n:"Sandwich / panini",k:400},{c:"Fast-food",e:"🍜",n:"Plat de nouilles",k:450},
+  // Boissons
+  {c:"Boissons",e:"🥤",n:"Coca / soda (canette)",k:140},{c:"Boissons",e:"🧃",n:"Jus de fruits (verre)",k:110},
+  {c:"Boissons",e:"💧",n:"Eau",k:0},{c:"Boissons",e:"☕",n:"Café noir",k:5},
+  {c:"Boissons",e:"🥛",n:"Lait (verre)",k:120},{c:"Boissons",e:"🧋",n:"Bubble tea",k:300},
+  {c:"Boissons",e:"🍺",n:"Bière (33cl)",k:140},{c:"Boissons",e:"⚡",n:"Energy drink",k:160},
+  {c:"Boissons",e:"🥤",n:"Soda light / zéro",k:1},{c:"Boissons",e:"🍹",n:"Smoothie",k:180},
+  // Snacks / sucré
+  {c:"Snacks & sucré",e:"🍫",n:"Barre chocolatée",k:230},{c:"Snacks & sucré",e:"🍪",n:"Cookies (2)",k:200},
+  {c:"Snacks & sucré",e:"🥨",n:"Chips (sachet)",k:290},{c:"Snacks & sucré",e:"🍦",n:"Glace (boule)",k:140},
+  {c:"Snacks & sucré",e:"🍩",n:"Donut",k:250},{c:"Snacks & sucré",e:"🍬",n:"Bonbons (poignée)",k:150},
+  {c:"Snacks & sucré",e:"🥞",n:"Pancakes (2)",k:260},
+  // Petit-déj / autres
+  {c:"Petit-déj",e:"🥣",n:"Céréales + lait (bol)",k:250},{c:"Petit-déj",e:"🥛",n:"Yaourt",k:100},
+  {c:"Petit-déj",e:"🍯",n:"Porridge / avoine (bol)",k:220},{c:"Petit-déj",e:"🧈",n:"Tartine beurre/confiture",k:180}
+];
+var NUTRI_SYSTEM="Tu es un nutritionniste assistant. On te décrit un repas en français. "
+ +"Estime les calories de CHAQUE aliment/boisson cité (portions standards), de façon réaliste. "
+ +"Réponds UNIQUEMENT en JSON valide : {\"items\":[{\"emoji\":\"🍔\",\"nom\":\"Cheeseburger\",\"kcal\":300}],\"total\":number}. "
+ +"Un emoji pertinent par item. Pas de texte autour.";
+
+function calEatenToday(){ var log=(state.nutrition.log[todayISO()])||[]; return log.reduce(function(s,i){return s+(Number(i.kcal)||0);},0); }
+function renderRepas(){
+  var nut=state.nutrition, target=nut.target;
+  var eaten=calEatenToday();
+  $("calEaten").textContent=eaten;
+  if(target){
+    $("calTarget").textContent=target;
+    $("calTargetWrap").style.visibility="visible";
+    var pct=Math.min(100,Math.round(eaten/target*100));
+    var bar=$("calBar"); bar.style.width=pct+"%"; bar.classList.toggle("over",eaten>target);
+    var rem=target-eaten;
+    $("calRemain").textContent = rem>=0 ? ("Il te reste "+rem+" kcal aujourd'hui") : ("Dépassement de "+(-rem)+" kcal");
+  } else {
+    $("calTarget").textContent="—"; $("calBar").style.width="0";
+    $("calRemain").textContent="Définis ton objectif calorique ci-dessous 👇";
+  }
+  renderFoodLog();
+  renderWeekNutri();
+}
+function renderFoodLog(){
+  var box=$("foodLog"); box.innerHTML="";
+  var log=(state.nutrition.log[todayISO()])||[];
+  if(!log.length){ box.innerHTML='<p class="empty">Rien pour l\'instant. Tape « + Ajouter » pour noter ton repas 🍽️</p>'; return; }
+  log.forEach(function(it){
+    var el=document.createElement("div"); el.className="food-item";
+    el.innerHTML='<span class="fi-emoji">'+esc(it.emoji||"🍽️")+'</span><div class="fi-body"><b>'+esc(it.nom)+'</b></div><span class="fi-kcal">'+(Number(it.kcal)||0)+' kcal</span><button class="fi-del" aria-label="Supprimer">✕</button>';
+    el.querySelector(".fi-del").onclick=function(){ removeFood(it.id); };
+    box.appendChild(el);
+  });
+}
+function addFood(item){
+  var d=todayISO();
+  if(!state.nutrition.log[d]) state.nutrition.log[d]=[];
+  state.nutrition.log[d].push({id:uid(),emoji:item.e||item.emoji||"🍽️",nom:item.n||item.nom,kcal:Math.round(Number(item.k!=null?item.k:item.kcal)||0)});
+  save(); renderRepas();
+}
+function removeFood(id){
+  var d=todayISO(); if(!state.nutrition.log[d])return;
+  state.nutrition.log[d]=state.nutrition.log[d].filter(function(x){return x.id!==id;});
+  save(); renderRepas();
+}
+function renderWeekNutri(){
+  var box=$("weekNutri"); var t=todayISO(); var target=state.nutrition.target;
+  var totals=[], loggedDays=0, weekTotal=0;
+  for(var i=0;i<7;i++){ var day=isoShift(t,-i); var log=state.nutrition.log[day]||[]; var s=log.reduce(function(a,b){return a+(Number(b.kcal)||0);},0); if(log.length){loggedDays++; weekTotal+=s; totals.push(s);} }
+  if(!loggedDays){ box.innerHTML='<div class="nutri-sum"><p class="empty" style="padding:6px">Note tes repas quelques jours pour voir ton bilan hebdo 📈</p></div>'; return; }
+  var avg=Math.round(weekTotal/loggedDays);
+  var html='<div class="nutri-sum">'
+    +'<div class="ns-row"><span>Total sur '+loggedDays+' jour'+(loggedDays>1?'s':'')+'</span><b>'+weekTotal+' kcal</b></div>'
+    +'<div class="ns-row"><span>Moyenne par jour</span><b>'+avg+' kcal</b></div>';
+  if(target){
+    var diff=avg-target;
+    html+='<div class="ns-row"><span>Ton objectif / jour</span><b>'+target+' kcal</b></div>'
+      +'<div class="ns-row"><span>Écart moyen</span><b style="color:'+(diff>50?'var(--danger)':diff<-50?'var(--ok)':'var(--txt)')+'">'+(diff>0?'+':'')+diff+' kcal</b></div>';
+    var advice;
+    if(diff>50){ var kg=(diff*7/7700).toFixed(2); advice="🔻 Tu manges ~<b>"+diff+" kcal de trop par jour</b> (≈ "+kg+" kg/semaine). Pour t'équilibrer, enlève à peu près ça : par ex. une boisson sucrée (~140), une portion de frites (~340) ou un snack sucré (~230)."; }
+    else if(diff<-50){ advice="✅ Tu es en <b>déficit de "+(-diff)+" kcal/jour</b>"+(state.nutrition.profile&&state.nutrition.profile.but==="perdre"?" — parfait pour sécher, continue comme ça 💪":". Vérifie que tu manges assez si ce n'est pas voulu."); }
+    else { advice="👌 Tu es pile dans ton objectif. Régularité = résultats."; }
+    html+='<div class="nutri-advice">'+advice+'</div>';
+  } else {
+    html+='<div class="nutri-advice">Règle ton objectif calorique pour savoir combien enlever ou ajouter 👇</div>';
+  }
+  html+='</div>';
+  box.innerHTML=html;
+}
+function ageFromRange(r){ return ({"Moins de 16":15,"16–20":18,"21–25":23,"26–30":28,"30+":35})[r]||25; }
+function computeCalTarget(poids,taille,but){
+  var a=state.onboarding.answers||{};
+  var age=ageFromRange(a.age); var sexe=a.sexe||"";
+  var bmr=10*poids+6.25*(taille||170)-5*age;
+  bmr += sexe==="Homme"?5 : sexe==="Femme"?-161 : -78;
+  var act=({"Jamais":1.3,"1–2× / semaine":1.45,"3–4× / semaine":1.6,"5×+ / semaine":1.75})[a.sport]||1.4;
+  var tdee=bmr*act;
+  if(but==="perdre") tdee-=400; else if(but==="prendre") tdee+=300;
+  return Math.max(1200,Math.round(tdee/10)*10);
+}
+
+/* --- Events repas --- */
+$("addFoodBtn").onclick=function(){ $("foodAI").value=""; $("foodSearch").value=""; renderFoodResults(""); openSheet("foodModal"); };
+$("foodDone").onclick=function(){ closeSheet("foodModal"); };
+$("foodSearch").oninput=function(){ renderFoodResults(this.value); };
+function renderFoodResults(q){
+  q=(q||"").trim().toLowerCase();
+  var box=$("foodResults"); box.innerHTML="";
+  var list = q ? FOOD_DB.filter(function(f){return f.n.toLowerCase().indexOf(q)>=0 || f.c.toLowerCase().indexOf(q)>=0;}) : FOOD_DB;
+  var lastCat=null;
+  list.slice(0,q?60:FOOD_DB.length).forEach(function(f){
+    if(f.c!==lastCat){ lastCat=f.c; var h=document.createElement("div"); h.className="fr-cat"; h.textContent=f.c; box.appendChild(h); }
+    var b=document.createElement("button");
+    b.innerHTML='<span>'+esc(f.e)+'</span>'+esc(f.n)+'<span class="fr-k">'+f.k+' kcal</span>';
+    b.onclick=function(){ addFood(f); toast("Ajouté : "+f.n+" (+"+f.k+" kcal)"); };
+    box.appendChild(b);
+  });
+  if(!list.length) box.innerHTML='<p class="empty">Aucun aliment trouvé. Utilise « Décris ton repas » en haut ✨</p>';
+}
+$("foodAIBtn").onclick=function(){
+  var txt=($("foodAI").value||"").trim();
+  if(txt.length<3){ toast("Décris ton repas d'abord"); return; }
+  var key=localStorage.getItem(KEY_GEMINI);
+  if(!key){ toast("Ajoute ta clé IA (Profil) ou utilise la liste 👇"); return; }
+  var btn=$("foodAIBtn"); btn.disabled=true; btn.textContent="⏳ Calcul…";
+  nutriEstimate(txt).then(function(res){
+    var items=(res&&res.items)||[];
+    if(!items.length){ toast("Rien reconnu, réessaie"); return; }
+    items.forEach(function(it){ addFood({e:it.emoji,n:it.nom,k:it.kcal}); });
+    var tot=items.reduce(function(a,b){return a+(Number(b.kcal)||0);},0);
+    toast("+"+items.length+" aliments · "+tot+" kcal ✨");
+    $("foodAI").value="";
+  }).catch(function(err){ console.warn(err); toast("IA indisponible — utilise la liste"); })
+  .then(function(){ btn.disabled=false; btn.textContent="✨ Estimer les calories"; });
+};
+function nutriEstimate(txt){
+  var key=localStorage.getItem(KEY_GEMINI);
+  var body={contents:[{parts:[{text:"Repas : "+txt}]}],systemInstruction:{parts:[{text:NUTRI_SYSTEM}]},
+    generationConfig:{temperature:0.3,responseMimeType:"application/json"}};
+  var cached=localStorage.getItem(KEY_MODEL);
+  var chain=cached?[cached].concat(MODELS.filter(function(m){return m!==cached;})):MODELS.slice();
+  return tryModels(chain,key,body);
+}
+
+$("setCalBtn").onclick=openCalModal;
+function openCalModal(){
+  var p=state.nutrition.profile||{};
+  $("calPoids").value=p.poids||""; $("calTaille").value=p.taille||"";
+  var but=p.but||"maintenir";
+  qsa("#calBut button").forEach(function(b){ b.classList.toggle("active",b.getAttribute("data-but")===but); });
+  openSheet("calModal");
+}
+qsa("#calBut button").forEach(function(b){ b.onclick=function(){ qsa("#calBut button").forEach(function(x){x.classList.remove("active");}); b.classList.add("active"); }; });
+$("calCancel").onclick=function(){ closeSheet("calModal"); };
+$("calSave").onclick=function(){
+  var poids=parseFloat($("calPoids").value), taille=parseFloat($("calTaille").value);
+  if(!poids||poids<25||poids>350){ toast("Entre un poids valide"); return; }
+  var activeBut=qsa("#calBut button").filter(function(b){return b.classList.contains("active");})[0];
+  var but=activeBut?activeBut.getAttribute("data-but"):"maintenir";
+  var target=computeCalTarget(poids,taille||170,but);
+  state.nutrition.profile={poids:poids,taille:taille||null,but:but};
+  state.nutrition.target=target;
+  save(); closeSheet("calModal"); renderRepas();
+  toast("Objectif : "+target+" kcal/jour 🎯");
 };
 
 /* ===================================================================

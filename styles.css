@@ -326,6 +326,37 @@ textarea{resize:none;line-height:1.5}
   transition:opacity .3s,transform .3s;z-index:100;max-width:88vw;text-align:center}
 .toast.show{opacity:1;transform:translateX(-50%) translateY(0)}
 
+/* Nutrition */
+.cal-hero{padding:18px;display:flex;flex-direction:column;gap:10px}
+.cal-top{display:flex;align-items:baseline;justify-content:space-between}
+.cal-top b{font-size:34px;font-weight:800}
+.cal-top small{font-size:13px;color:var(--muted)}
+.cal-target{color:var(--muted);font-size:15px}
+.cal-target b{font-size:18px;color:var(--txt)}
+.cal-bar{height:12px;border-radius:999px;background:var(--glass-strong);overflow:hidden;border:1px solid var(--stroke-soft)}
+.cal-bar span{display:block;height:100%;width:0;background-image:var(--grad);border-radius:999px;transition:width .5s}
+.cal-bar span.over{background:linear-gradient(135deg,#ff9a5c,#ff5c6e)}
+.food-item{display:flex;align-items:center;gap:12px;padding:12px 14px;border-radius:var(--radius-sm);
+  background:var(--glass);backdrop-filter:var(--blur);-webkit-backdrop-filter:var(--blur);border:1px solid var(--stroke-soft)}
+.food-item .fi-emoji{font-size:20px}
+.food-item .fi-body{flex:1;min-width:0}
+.food-item .fi-body b{font-size:14.5px;display:block}
+.food-item .fi-body small{color:var(--muted);font-size:12px}
+.food-item .fi-kcal{font-weight:800;font-size:14px;white-space:nowrap}
+.food-item .fi-del{background:none;border:none;color:var(--danger);font-size:17px;padding:0 2px}
+.or-sep{display:flex;align-items:center;gap:10px;color:var(--muted);font-size:12.5px;margin:6px 0}
+.or-sep::before,.or-sep::after{content:"";flex:1;height:1px;background:var(--stroke-soft)}
+.food-results{display:flex;flex-direction:column;gap:6px;max-height:34vh;overflow-y:auto;margin:2px 0}
+.food-results button{display:flex;align-items:center;gap:10px;text-align:left;border:1px solid var(--stroke-soft);
+  background:var(--glass-strong);border-radius:12px;padding:10px 12px;font-size:14px;color:var(--txt)}
+.food-results button .fr-k{margin-left:auto;color:var(--muted);font-weight:700;font-size:12.5px}
+.food-results .fr-cat{font-size:11px;font-weight:800;color:var(--muted);text-transform:uppercase;letter-spacing:.5px;padding:6px 2px 2px}
+.nutri-sum{padding:16px;border-radius:var(--radius-sm);background:var(--glass);backdrop-filter:var(--blur);-webkit-backdrop-filter:var(--blur);border:1px solid var(--stroke-soft)}
+.nutri-sum .ns-row{display:flex;justify-content:space-between;padding:7px 0;border-bottom:1px solid var(--stroke-soft);font-size:14px}
+.nutri-sum .ns-row:last-of-type{border-bottom:none}
+.nutri-sum .ns-row b{font-weight:800}
+.nutri-advice{margin:10px 0 0;padding:12px 14px;border-radius:12px;font-size:13.5px;line-height:1.5;background:var(--grad-soft);border:1px solid var(--stroke-soft)}
+
 @media(min-width:620px){
   .avatar-pick{grid-template-columns:repeat(8,1fr)}
 }

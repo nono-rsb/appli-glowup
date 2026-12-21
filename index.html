@@ -158,6 +158,30 @@
         </div>
       </section>
 
+      <!-- REPAS -->
+      <section class="view" data-view="repas">
+        <div class="glass cal-hero">
+          <div class="cal-top">
+            <div><b id="calEaten">0</b><small> kcal mangées</small></div>
+            <div class="cal-target" id="calTargetWrap">/ <b id="calTarget">—</b> kcal</div>
+          </div>
+          <div class="cal-bar"><span id="calBar"></span></div>
+          <p class="muted small" id="calRemain">Définis ton objectif calorique ci-dessous 👇</p>
+        </div>
+
+        <div class="row-between">
+          <h3 class="s-title">Ce que j'ai mangé aujourd'hui</h3>
+          <button class="btn-chip" id="addFoodBtn">+ Ajouter</button>
+        </div>
+        <div id="foodLog" class="task-list"></div>
+
+        <h3 class="s-title">Bilan de la semaine 📊</h3>
+        <div id="weekNutri"></div>
+
+        <button class="btn-ghost-g full" id="setCalBtn">⚙️ Régler mon objectif calorique</button>
+        <p class="fineprint">💜 Estimations indicatives pour t'aider à t'équilibrer — pas un régime ni un avis médical.</p>
+      </section>
+
       <!-- ANALYSE -->
       <section class="view" data-view="analyse">
         <div class="glass score-hero" id="scoreHero">
@@ -265,6 +289,7 @@
 
     <nav class="tabbar glass">
       <button class="tab active" data-tab="accueil"><span>🏠</span>Accueil</button>
+      <button class="tab" data-tab="repas"><span>🍽️</span>Repas</button>
       <button class="tab" data-tab="analyse"><span>⭐</span>Analyse</button>
       <button class="tab" data-tab="progres"><span>📈</span>Progrès</button>
       <button class="tab" data-tab="profil"><span>👤</span>Profil</button>
@@ -282,6 +307,44 @@
       <div class="sheet-actions">
         <button class="btn-ghost-g" id="remCancel">Annuler</button>
         <button class="btn-glow" id="remSave">Ajouter</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Modal ajout repas -->
+  <div class="overlay" id="foodModal">
+    <div class="sheet glass">
+      <div class="handle"></div>
+      <h3>Ajouter un repas 🍽️</h3>
+      <label class="lbl">Décris ce que tu as mangé (l'IA calcule)</label>
+      <textarea id="foodAI" rows="2" placeholder="Ex : un cheeseburger, des frites, un coca et une pomme"></textarea>
+      <button class="btn-glow" id="foodAIBtn">✨ Estimer les calories</button>
+      <div class="or-sep"><span>ou choisis dans la liste</span></div>
+      <input type="text" id="foodSearch" placeholder="🔎 Rechercher un aliment, une boisson…" autocomplete="off" />
+      <div id="foodResults" class="food-results"></div>
+      <button class="btn-ghost-g" id="foodDone">Terminé</button>
+    </div>
+  </div>
+
+  <!-- Modal objectif calorique -->
+  <div class="overlay" id="calModal">
+    <div class="sheet glass">
+      <div class="handle"></div>
+      <h3>Mon objectif calorique 🎯</h3>
+      <p class="muted small">Pour calculer tes besoins (formule Mifflin-St Jeor, selon ton âge/sexe/activité du questionnaire).</p>
+      <label class="lbl">Ton poids (kg)</label>
+      <input type="number" id="calPoids" inputmode="decimal" placeholder="Ex : 72" />
+      <label class="lbl">Ta taille (cm)</label>
+      <input type="number" id="calTaille" inputmode="numeric" placeholder="Ex : 178" />
+      <label class="lbl">Ton but</label>
+      <div class="seg" id="calBut">
+        <button data-but="perdre">Sécher</button>
+        <button data-but="maintenir" class="active">Maintenir</button>
+        <button data-but="prendre">Prendre</button>
+      </div>
+      <div class="sheet-actions">
+        <button class="btn-ghost-g" id="calCancel">Annuler</button>
+        <button class="btn-glow" id="calSave">Calculer</button>
       </div>
     </div>
   </div>
