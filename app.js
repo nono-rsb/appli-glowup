@@ -363,14 +363,33 @@ function geminiAnalyze(){
   var chain=cached?[cached].concat(MODELS.filter(function(m){return m!==cached;})):MODELS.slice();
   return tryModels(chain,key,body);
 }
+var TRANSIENT=[500,502,503,504];
+var lastErr=null;
+function delay(ms){ return new Promise(function(r){ setTimeout(r,ms); }); }
 function tryModels(models,key,body){
-  if(!models.length) return discoverModel(key).then(function(m){ return callModel(m,key,body); });
+  // Essaie toute la chaîne ; réessaie 2× avec backoff si surcharge temporaire (503…)
+  return withRetry(function(){ return callChain(models.slice(),key,body,false); },2);
+}
+function withRetry(fn,left){
+  return fn().catch(function(err){
+    var s=err&&err.status;
+    if(left>0 && TRANSIENT.indexOf(s)>=0) return delay(1600).then(function(){ return withRetry(fn,left-1); });
+    throw err;
+  });
+}
+function callChain(models,key,body,didDiscover){
+  if(!models.length){
+    // On ne cherche d'autres modèles (ListModels) que si l'échec venait d'un 404 (modèle inconnu).
+    if(!didDiscover && lastErr && lastErr.status===404) return discoverModel(key).then(function(m){ localStorage.setItem(KEY_MODEL,m); return callModel(m,key,body); });
+    return Promise.reject(lastErr||new Error("Aucun modèle disponible"));
+  }
   var m=models[0];
   return callModel(m,key,body).then(function(r){ localStorage.setItem(KEY_MODEL,m); return r; })
     .catch(function(err){
-      if(err && err.status===404 && models.length>1) return tryModels(models.slice(1),key,body);
-      if(err && err.status===404) return discoverModel(key).then(function(mm){ localStorage.setItem(KEY_MODEL,mm); return callModel(mm,key,body); });
-      throw err;
+      lastErr=err; var s=err&&err.status;
+      // 404 (modèle inexistant) ou surcharge temporaire → essaie le modèle suivant
+      if(s===404 || TRANSIENT.indexOf(s)>=0) return callChain(models.slice(1),key,body,didDiscover);
+      throw err; // 400/401/403/429 → erreur définitive
     });
 }
 function callModel(model,key,body){
@@ -386,10 +405,11 @@ function callModel(model,key,body){
 }
 function discoverModel(key){
   return fetch("https://generativelanguage.googleapis.com/v1beta/models?key="+encodeURIComponent(key))
-    .then(function(r){ return r.json(); })
-    .then(function(j){
-      var list=(j.models||[]).filter(function(m){ return (m.supportedGenerationMethods||[]).indexOf("generateContent")>=0 && /flash|pro/.test(m.name); });
-      if(!list.length) throw new Error("Aucun modèle compatible pour cette clé");
+    .then(function(r){ return r.json().then(function(j){ return {ok:r.ok,status:r.status,j:j}; }); })
+    .then(function(res){
+      if(!res.ok){ var e=new Error((res.j&&res.j.error&&res.j.error.message)||("HTTP "+res.status)); e.status=res.status; throw e; }
+      var list=(res.j.models||[]).filter(function(m){ return (m.supportedGenerationMethods||[]).indexOf("generateContent")>=0 && /flash|pro/.test(m.name); });
+      if(!list.length){ var e2=new Error("Aucun modèle compatible pour cette clé"); e2.status=404; throw e2; }
       return list[0].name.replace("models/","");
     });
 }
@@ -695,6 +715,7 @@ function mapGeminiError(err){
   if(s===400 && /api key not valid|api_key_invalid|invalid api key|api key expired/.test(m)) return "❌ Clé invalide. Recopie-la en entier, sans espace, depuis aistudio.google.com/apikey.";
   if(s===403 && /(referer|referrer|application|ip|android|ios).*(restrict|blocked)|requests from referer/.test(m)) return "❌ Ta clé a des restrictions. Recrée-la SANS restriction d'application sur aistudio.google.com/apikey.";
   if(s===403 && /disabled|has not been used|not been enabled|activate|permission_denied|consumer/.test(m)) return "❌ L'API Gemini n'est pas activée pour cette clé. Génère la clé directement sur aistudio.google.com/apikey (pas via un projet Google Cloud).";
+  if(TRANSIENT.indexOf(s)>=0 || /high demand|overloaded|unavailable|try again later|experiencing/.test(m)) return "⏳ Ta clé marche ✅ — c'est juste le serveur de Google qui est surchargé en ce moment (pic de demande). Attends 30 s–1 min et relance l'analyse.";
   if(s===429 || /quota|resource_exhausted|rate limit/.test(m)) return "⏳ Quota atteint pour le moment. Attends quelques minutes puis réessaie.";
   if(s===404) return "❌ Aucun modèle compatible trouvé pour cette clé. Réessaie, ou recrée une clé sur aistudio.google.com/apikey.";
   if(s===400) return "❌ Requête refusée (400). Souvent une clé mal copiée : recopie-la depuis aistudio.google.com/apikey.";
