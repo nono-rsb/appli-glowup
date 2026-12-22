@@ -965,23 +965,47 @@ function computeCalTarget(poids,taille,but){
   return Math.max(1200,Math.round(tdee/10)*10);
 }
 
-/* --- Events repas --- */
-$("addFoodBtn").onclick=function(){ $("foodAI").value=""; $("foodSearch").value=""; renderFoodResults(""); openSheet("foodModal"); };
+/* --- Events repas / recherche --- */
+var FOOD_CATS=(function(){ var seen={},out=["Tous"]; FOOD_DB.forEach(function(f){ if(!seen[f.c]){seen[f.c]=1;out.push(f.c);} }); return out; })();
+var CAT_EMOJI={"Tous":"🍽️","Fast-food":"🍔","Boissons":"🥤","Snacks & sucré":"🍫","Petit-déj":"🥣","Protéines":"🍗","Féculents":"🍚","Plats":"🍲","Légumes":"🥗","Fruits":"🍎"};
+var foodCat="Tous";
+function openFoodSearch(){
+  foodCat="Tous"; $("foodSearch").value=""; $("foodAI").value="";
+  $("foodAIPanel").hidden=true; $("foodClear").hidden=true;
+  renderFoodCats(); renderFoodResults(); openSheet("foodModal");
+  setTimeout(function(){ try{$("foodSearch").focus();}catch(e){} },250);
+}
+$("addFoodBtn").onclick=openFoodSearch;
 $("foodDone").onclick=function(){ closeSheet("foodModal"); };
-$("foodSearch").oninput=function(){ renderFoodResults(this.value); };
-function renderFoodResults(q){
-  q=(q||"").trim().toLowerCase();
+$("foodClear").onclick=function(){ $("foodSearch").value=""; $("foodClear").hidden=true; renderFoodResults(); $("foodSearch").focus(); };
+$("foodSearch").oninput=function(){ $("foodClear").hidden=!this.value; renderFoodResults(); };
+$("foodAIToggle").onclick=function(){ var p=$("foodAIPanel"); p.hidden=!p.hidden; if(!p.hidden) $("foodAI").focus(); };
+function renderFoodCats(){
+  var box=$("foodCats"); box.innerHTML="";
+  FOOD_CATS.forEach(function(c){
+    var b=document.createElement("button"); b.className=(c===foodCat?"active":"");
+    b.textContent=(CAT_EMOJI[c]||"🍴")+" "+c;
+    b.onclick=function(){ foodCat=c; renderFoodCats(); renderFoodResults(); $("foodResults").scrollTop=0; };
+    box.appendChild(b);
+  });
+}
+function renderFoodResults(){
+  var q=($("foodSearch").value||"").trim().toLowerCase();
   var box=$("foodResults"); box.innerHTML="";
-  var list = q ? FOOD_DB.filter(function(f){return f.n.toLowerCase().indexOf(q)>=0 || f.c.toLowerCase().indexOf(q)>=0;}) : FOOD_DB;
-  var lastCat=null;
-  list.slice(0,q?60:FOOD_DB.length).forEach(function(f){
-    if(f.c!==lastCat){ lastCat=f.c; var h=document.createElement("div"); h.className="fr-cat"; h.textContent=f.c; box.appendChild(h); }
+  var list=FOOD_DB.filter(function(f){
+    if(foodCat!=="Tous" && f.c!==foodCat) return false;
+    if(q && f.n.toLowerCase().indexOf(q)<0 && f.c.toLowerCase().indexOf(q)<0) return false;
+    return true;
+  });
+  if(!list.length){ box.innerHTML='<p class="empty">Aucun résultat 🤔<br>Essaie un autre mot, ou « Décris ton repas à l\'IA » en bas.</p>'; return; }
+  var showCat=(foodCat==="Tous"), lastCat=null;
+  list.forEach(function(f){
+    if(showCat && f.c!==lastCat){ lastCat=f.c; var h=document.createElement("div"); h.className="fr-cat"; h.textContent=(CAT_EMOJI[f.c]||"")+" "+f.c; box.appendChild(h); }
     var b=document.createElement("button");
     b.innerHTML='<span>'+esc(f.e)+'</span>'+esc(f.n)+'<span class="fr-k">'+f.k+' kcal</span>';
     b.onclick=function(){ addFood(f); toast("Ajouté : "+f.n+" (+"+f.k+" kcal)"); };
     box.appendChild(b);
   });
-  if(!list.length) box.innerHTML='<p class="empty">Aucun aliment trouvé. Utilise « Décris ton repas » en haut ✨</p>';
 }
 $("foodAIBtn").onclick=function(){
   var txt=($("foodAI").value||"").trim();

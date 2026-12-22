@@ -313,18 +313,26 @@
     </div>
   </div>
 
-  <!-- Modal ajout repas -->
-  <div class="overlay" id="foodModal">
-    <div class="sheet glass">
-      <div class="handle"></div>
-      <h3>Ajouter un repas 🍽️</h3>
-      <label class="lbl">Décris ce que tu as mangé (l'IA calcule)</label>
-      <textarea id="foodAI" rows="2" placeholder="Ex : un cheeseburger, des frites, un coca et une pomme"></textarea>
-      <button class="btn-glow" id="foodAIBtn">✨ Estimer les calories</button>
-      <div class="or-sep"><span>ou choisis dans la liste</span></div>
-      <input type="text" id="foodSearch" placeholder="🔎 Rechercher un aliment, une boisson…" autocomplete="off" />
+  <!-- Écran recherche repas (plein écran) -->
+  <div class="overlay search-overlay" id="foodModal">
+    <div class="search-screen glass">
+      <div class="search-top">
+        <div class="search-field">
+          <span>🔎</span>
+          <input type="text" id="foodSearch" placeholder="Rechercher (burger, coca, pâtes…)" autocomplete="off" />
+          <button id="foodClear" aria-label="Effacer" hidden>✕</button>
+        </div>
+        <button class="icon-btn-x" id="foodDone" aria-label="Fermer">✕</button>
+      </div>
+      <div class="food-cats" id="foodCats"></div>
       <div id="foodResults" class="food-results"></div>
-      <button class="btn-ghost-g" id="foodDone">Terminé</button>
+      <div class="search-ai">
+        <button class="link-btn" id="foodAIToggle">✨ Pas dans la liste ? Décris ton repas à l'IA</button>
+        <div id="foodAIPanel" hidden>
+          <textarea id="foodAI" rows="2" placeholder="Ex : un cheeseburger, des frites et un coca"></textarea>
+          <button class="btn-glow full" id="foodAIBtn">✨ Estimer les calories</button>
+        </div>
+      </div>
     </div>
   </div>
 
