@@ -770,43 +770,118 @@ $("resetBtn").onclick=function(){
    REPAS / CALORIES
    =================================================================== */
 var FOOD_DB=[
-  // Légumes
+  // ===== Fast-food — burgers =====
+  {c:"Fast-food",e:"🍔",n:"Cheeseburger",k:300},{c:"Fast-food",e:"🍔",n:"Double cheeseburger",k:440},
+  {c:"Fast-food",e:"🍔",n:"Big Mac",k:495},{c:"Fast-food",e:"🍔",n:"Hamburger simple",k:250},
+  {c:"Fast-food",e:"🍔",n:"Royal / Quarter Pounder",k:520},{c:"Fast-food",e:"🍔",n:"Whopper",k:630},
+  {c:"Fast-food",e:"🍔",n:"Steakhouse / 280",k:650},{c:"Fast-food",e:"🍔",n:"Burger bacon",k:580},
+  {c:"Fast-food",e:"🍔",n:"Burger maison",k:500},{c:"Fast-food",e:"🍔",n:"Smash burger",k:480},
+  {c:"Fast-food",e:"🍔",n:"Fish burger / Filet-O-Fish",k:390},
+  // ===== Fast-food — poulet =====
+  {c:"Fast-food",e:"🍗",n:"McChicken / chicken burger",k:400},{c:"Fast-food",e:"🍗",n:"Nuggets (6)",k:270},
+  {c:"Fast-food",e:"🍗",n:"Nuggets (9)",k:400},{c:"Fast-food",e:"🍗",n:"Nuggets (20)",k:880},
+  {c:"Fast-food",e:"🍗",n:"Tenders / strips (3)",k:380},{c:"Fast-food",e:"🍗",n:"KFC cuisse frite",k:290},
+  {c:"Fast-food",e:"🍗",n:"KFC bucket (part)",k:320},{c:"Fast-food",e:"🍗",n:"Poulet pané burger",k:450},
+  {c:"Fast-food",e:"🍗",n:"Wings (6)",k:430},{c:"Fast-food",e:"🍗",n:"Tacos poulet",k:900},
+  // ===== Fast-food — frites & sides =====
+  {c:"Fast-food",e:"🍟",n:"Frites (petites)",k:230},{c:"Fast-food",e:"🍟",n:"Frites (moyennes)",k:340},
+  {c:"Fast-food",e:"🍟",n:"Frites (grandes)",k:440},{c:"Fast-food",e:"🍟",n:"Potatoes / wedges",k:320},
+  {c:"Fast-food",e:"🧅",n:"Onion rings",k:410},{c:"Fast-food",e:"🥔",n:"Poutine",k:740},
+  {c:"Fast-food",e:"🧀",n:"Mozza sticks (4)",k:340},{c:"Fast-food",e:"🥔",n:"Nachos fromage",k:550},
+  // ===== Fast-food — tacos / kebab / sandwichs =====
+  {c:"Fast-food",e:"🌯",n:"French tacos (1 viande)",k:950},{c:"Fast-food",e:"🌯",n:"French tacos (2 viandes)",k:1250},
+  {c:"Fast-food",e:"🥙",n:"Kebab (sandwich)",k:600},{c:"Fast-food",e:"🥙",n:"Kebab assiette + frites",k:900},
+  {c:"Fast-food",e:"🥙",n:"Dürüm",k:550},{c:"Fast-food",e:"🧆",n:"Pita falafel",k:500},
+  {c:"Fast-food",e:"🌮",n:"Tacos mexicain",k:220},{c:"Fast-food",e:"🌯",n:"Burrito",k:600},
+  {c:"Fast-food",e:"🫓",n:"Quesadilla",k:500},{c:"Fast-food",e:"🥪",n:"Panini",k:400},
+  {c:"Fast-food",e:"🥪",n:"Croque-monsieur",k:400},{c:"Fast-food",e:"🥖",n:"Sandwich américain + frites",k:900},
+  {c:"Fast-food",e:"🥖",n:"Sandwich grec",k:650},{c:"Fast-food",e:"🥖",n:"Sandwich jambon-beurre",k:380},
+  {c:"Fast-food",e:"🥪",n:"Wrap poulet",k:450},{c:"Fast-food",e:"🥪",n:"Sandwich thon-mayo",k:420},
+  {c:"Fast-food",e:"🌭",n:"Hot-dog",k:290},
+  // ===== Fast-food — pizza =====
+  {c:"Fast-food",e:"🍕",n:"Pizza margherita (part)",k:270},{c:"Fast-food",e:"🍕",n:"Pizza pepperoni (part)",k:310},
+  {c:"Fast-food",e:"🍕",n:"Pizza 4 fromages (part)",k:330},{c:"Fast-food",e:"🍕",n:"Pizza entière (moyenne)",k:1100},
+  {c:"Fast-food",e:"🍕",n:"Calzone",k:700},
+  // ===== Fast-food — asiatique / autres =====
+  {c:"Fast-food",e:"🍣",n:"Sushi maki (6)",k:250},{c:"Fast-food",e:"🍣",n:"California rolls (8)",k:320},
+  {c:"Fast-food",e:"🍣",n:"Plateau sushi (12)",k:450},{c:"Fast-food",e:"🍥",n:"Nems (3)",k:220},
+  {c:"Fast-food",e:"🍜",n:"Ramen / nouilles (bol)",k:500},{c:"Fast-food",e:"🍜",n:"Pad thaï",k:600},
+  {c:"Fast-food",e:"🍚",n:"Riz cantonais",k:500},{c:"Fast-food",e:"🐟",n:"Fish and chips",k:800},
+  // ===== Boissons — sodas =====
+  {c:"Boissons",e:"🥤",n:"Coca (canette 33cl)",k:140},{c:"Boissons",e:"🥤",n:"Coca (50cl)",k:210},
+  {c:"Boissons",e:"🥤",n:"Coca Zéro / light",k:1},{c:"Boissons",e:"🥤",n:"Fanta / Orangina",k:150},
+  {c:"Boissons",e:"🥤",n:"Sprite / 7up",k:140},{c:"Boissons",e:"🥤",n:"Ice Tea",k:90},
+  {c:"Boissons",e:"🧃",n:"Oasis / jus sucré",k:110},{c:"Boissons",e:"🧃",n:"Jus d'orange (verre)",k:110},
+  {c:"Boissons",e:"🥤",n:"Sirop à l'eau",k:70},{c:"Boissons",e:"🧃",n:"Capri-Sun",k:100},
+  // ===== Boissons — énergie / chaud =====
+  {c:"Boissons",e:"⚡",n:"Red Bull (25cl)",k:115},{c:"Boissons",e:"⚡",n:"Monster (50cl)",k:230},
+  {c:"Boissons",e:"☕",n:"Café noir",k:5},{c:"Boissons",e:"☕",n:"Café au lait",k:60},
+  {c:"Boissons",e:"☕",n:"Cappuccino",k:120},{c:"Boissons",e:"☕",n:"Latte / macchiato",k:150},
+  {c:"Boissons",e:"🍫",n:"Chocolat chaud",k:190},{c:"Boissons",e:"🧋",n:"Bubble tea",k:300},
+  // ===== Boissons — lait / shake =====
+  {c:"Boissons",e:"🥛",n:"Lait (verre)",k:120},{c:"Boissons",e:"🥤",n:"Milkshake",k:450},
+  {c:"Boissons",e:"🍹",n:"Smoothie",k:180},{c:"Boissons",e:"💪",n:"Shaker protéine (eau)",k:130},
+  {c:"Boissons",e:"💧",n:"Eau",k:0},{c:"Boissons",e:"💧",n:"Eau pétillante",k:0},
+  // ===== Boissons — alcool =====
+  {c:"Boissons",e:"🍺",n:"Bière (33cl)",k:140},{c:"Boissons",e:"🍺",n:"Bière pinte (50cl)",k:215},
+  {c:"Boissons",e:"🍷",n:"Verre de vin",k:120},{c:"Boissons",e:"🥃",n:"Shot (vodka/whisky)",k:97},
+  {c:"Boissons",e:"🍹",n:"Cocktail (mojito…)",k:240},
+  // ===== Snacks & sucré =====
+  {c:"Snacks & sucré",e:"🍫",n:"Barre chocolatée (Mars/Snickers)",k:250},{c:"Snacks & sucré",e:"🍫",n:"KitKat / Twix",k:210},
+  {c:"Snacks & sucré",e:"🍫",n:"Carré de chocolat",k:55},{c:"Snacks & sucré",e:"🥨",n:"Chips (sachet 30g)",k:160},
+  {c:"Snacks & sucré",e:"🥨",n:"Chips (grand sachet)",k:290},{c:"Snacks & sucré",e:"🌽",n:"Doritos / tortillas",k:150},
+  {c:"Snacks & sucré",e:"🍿",n:"Pop-corn (bol)",k:130},{c:"Snacks & sucré",e:"🍪",n:"Cookies (2)",k:200},
+  {c:"Snacks & sucré",e:"🍩",n:"Donut",k:250},{c:"Snacks & sucré",e:"🧁",n:"Muffin",k:400},
+  {c:"Snacks & sucré",e:"🥐",n:"Pain au chocolat",k:280},{c:"Snacks & sucré",e:"🧇",n:"Gaufre",k:310},
+  {c:"Snacks & sucré",e:"🥞",n:"Crêpe au sucre",k:200},{c:"Snacks & sucré",e:"🍫",n:"Nutella (c. à soupe)",k:100},
+  {c:"Snacks & sucré",e:"🍬",n:"Bonbons (poignée)",k:150},{c:"Snacks & sucré",e:"🍭",n:"M&M's / Skittles (sachet)",k:240},
+  {c:"Snacks & sucré",e:"🍦",n:"Glace (boule)",k:140},{c:"Snacks & sucré",e:"🍦",n:"Cornet glacé",k:250},
+  {c:"Snacks & sucré",e:"🍫",n:"Magnum",k:260},{c:"Snacks & sucré",e:"🍰",n:"Part de gâteau",k:350},
+  {c:"Snacks & sucré",e:"🍮",n:"Tiramisu",k:300},{c:"Snacks & sucré",e:"🧀",n:"Cheesecake",k:400},
+  {c:"Snacks & sucré",e:"🍫",n:"Brownie",k:230},{c:"Snacks & sucré",e:"🍪",n:"Barre de céréales",k:100},
+  // ===== Petit-déj =====
+  {c:"Petit-déj",e:"🥣",n:"Céréales + lait (bol)",k:250},{c:"Petit-déj",e:"🥣",n:"Granola (bol)",k:300},
+  {c:"Petit-déj",e:"🍯",n:"Porridge / avoine (bol)",k:220},{c:"Petit-déj",e:"🥛",n:"Yaourt nature",k:100},
+  {c:"Petit-déj",e:"🥛",n:"Yaourt grec",k:130},{c:"Petit-déj",e:"🥛",n:"Fromage blanc (bol)",k:90},
+  {c:"Petit-déj",e:"🧈",n:"Tartine beurre/confiture",k:180},{c:"Petit-déj",e:"🥐",n:"Croissant",k:230},
+  {c:"Petit-déj",e:"🥞",n:"Pancakes (2)",k:260},{c:"Petit-déj",e:"🍞",n:"Pain perdu",k:300},
+  {c:"Petit-déj",e:"🥓",n:"Œufs + bacon",k:290},{c:"Petit-déj",e:"🥣",n:"Smoothie bowl",k:350},
+  // ===== Protéines =====
+  {c:"Protéines",e:"🍗",n:"Blanc de poulet (150g)",k:250},{c:"Protéines",e:"🍗",n:"Poulet (100g)",k:165},
+  {c:"Protéines",e:"🥩",n:"Steak de bœuf (150g)",k:375},{c:"Protéines",e:"🍖",n:"Steak haché 15% (100g)",k:220},
+  {c:"Protéines",e:"🐟",n:"Saumon (150g)",k:280},{c:"Protéines",e:"🐟",n:"Thon (boîte)",k:130},
+  {c:"Protéines",e:"🦐",n:"Crevettes (100g)",k:85},{c:"Protéines",e:"🥚",n:"Œuf",k:78},
+  {c:"Protéines",e:"🍳",n:"Omelette (3 œufs)",k:230},{c:"Protéines",e:"🍗",n:"Escalope de dinde",k:150},
+  {c:"Protéines",e:"🌭",n:"Merguez / saucisse",k:250},{c:"Protéines",e:"🥓",n:"Lardons (50g)",k:150},
+  {c:"Protéines",e:"🍖",n:"Jambon (tranche)",k:50},{c:"Protéines",e:"🧀",n:"Fromage (30g)",k:110},
+  {c:"Protéines",e:"🫛",n:"Tofu (100g)",k:120},{c:"Protéines",e:"🥜",n:"Beurre de cacahuète (c. à s.)",k:95},
+  // ===== Féculents =====
+  {c:"Féculents",e:"🍚",n:"Riz cuit (150g)",k:200},{c:"Féculents",e:"🍝",n:"Pâtes cuites (150g)",k:220},
+  {c:"Féculents",e:"🥔",n:"Purée (150g)",k:170},{c:"Féculents",e:"🍠",n:"Patate douce (150g)",k:130},
+  {c:"Féculents",e:"🌾",n:"Quinoa / semoule (150g)",k:180},{c:"Féculents",e:"🫘",n:"Lentilles (150g)",k:170},
+  {c:"Féculents",e:"🍞",n:"Pain (2 tranches)",k:160},{c:"Féculents",e:"🥖",n:"Baguette (demi)",k:280},
+  {c:"Féculents",e:"🫓",n:"Wrap / tortilla",k:150},{c:"Féculents",e:"🥔",n:"Gnocchis (200g)",k:250},
+  // ===== Plats =====
+  {c:"Plats",e:"🍝",n:"Pâtes bolognaise",k:500},{c:"Plats",e:"🍝",n:"Lasagnes (part)",k:400},
+  {c:"Plats",e:"🍛",n:"Poulet-riz",k:450},{c:"Plats",e:"🍛",n:"Curry poulet-riz",k:550},
+  {c:"Plats",e:"🍲",n:"Couscous",k:600},{c:"Plats",e:"🫕",n:"Raclette (repas)",k:900},
+  {c:"Plats",e:"🥔",n:"Tartiflette",k:800},{c:"Plats",e:"🥧",n:"Quiche (part)",k:350},
+  {c:"Plats",e:"🥘",n:"Hachis parmentier",k:400},{c:"Plats",e:"🌶️",n:"Chili con carne",k:400},
+  {c:"Plats",e:"🥗",n:"Salade César",k:450},{c:"Plats",e:"🍲",n:"Soupe (bol)",k:120},
+  {c:"Plats",e:"🥘",n:"Gratin dauphinois",k:300},
+  // ===== Légumes =====
   {c:"Légumes",e:"🥗",n:"Salade verte (bol)",k:40},{c:"Légumes",e:"🍅",n:"Tomates (100g)",k:20},
   {c:"Légumes",e:"🥦",n:"Brocoli (100g)",k:35},{c:"Légumes",e:"🥕",n:"Carottes (100g)",k:40},
   {c:"Légumes",e:"🥒",n:"Concombre (100g)",k:15},{c:"Légumes",e:"🫑",n:"Poivron (100g)",k:30},
-  {c:"Légumes",e:"🥔",n:"Pommes de terre (150g)",k:130},{c:"Légumes",e:"🫘",n:"Haricots/légumineuses (100g)",k:120},
-  // Fruits
+  {c:"Légumes",e:"🥬",n:"Épinards / haricots verts",k:30},{c:"Légumes",e:"🍄",n:"Champignons (100g)",k:20},
+  {c:"Légumes",e:"🥑",n:"Avocat",k:240},{c:"Légumes",e:"🌽",n:"Maïs (100g)",k:95},
+  {c:"Légumes",e:"🥔",n:"Pommes de terre (150g)",k:130},{c:"Légumes",e:"🍆",n:"Ratatouille (bol)",k:100},
+  // ===== Fruits =====
   {c:"Fruits",e:"🍎",n:"Pomme",k:80},{c:"Fruits",e:"🍌",n:"Banane",k:105},{c:"Fruits",e:"🍊",n:"Orange",k:60},
   {c:"Fruits",e:"🍓",n:"Fraises (100g)",k:35},{c:"Fruits",e:"🍇",n:"Raisin (100g)",k:70},{c:"Fruits",e:"🥝",n:"Kiwi",k:45},
-  // Féculents
-  {c:"Féculents",e:"🍚",n:"Riz cuit (150g)",k:200},{c:"Féculents",e:"🍝",n:"Pâtes cuites (150g)",k:220},
-  {c:"Féculents",e:"🍞",n:"Pain (2 tranches)",k:160},{c:"Féculents",e:"🥖",n:"Baguette (demi)",k:280},
-  {c:"Féculents",e:"🥐",n:"Croissant",k:230},{c:"Féculents",e:"🫓",n:"Wrap / tortilla",k:150},
-  // Protéines
-  {c:"Protéines",e:"🍗",n:"Poulet (100g)",k:165},{c:"Protéines",e:"🥩",n:"Steak de bœuf (100g)",k:250},
-  {c:"Protéines",e:"🐟",n:"Poisson (100g)",k:140},{c:"Protéines",e:"🥚",n:"Œuf",k:78},
-  {c:"Protéines",e:"🧀",n:"Fromage (30g)",k:110},{c:"Protéines",e:"🫛",n:"Tofu (100g)",k:120},
-  {c:"Protéines",e:"🥜",n:"Beurre de cacahuète (càs)",k:95},
-  // Fast-food
-  {c:"Fast-food",e:"🍔",n:"Cheeseburger",k:300},{c:"Fast-food",e:"🍔",n:"Big burger (double)",k:560},
-  {c:"Fast-food",e:"🍟",n:"Frites (moyennes)",k:340},{c:"Fast-food",e:"🍕",n:"Pizza (1 part)",k:285},
-  {c:"Fast-food",e:"🌭",n:"Hot-dog",k:290},{c:"Fast-food",e:"🥙",n:"Kebab",k:600},
-  {c:"Fast-food",e:"🍗",n:"Nuggets (6)",k:270},{c:"Fast-food",e:"🌮",n:"Tacos",k:480},
-  {c:"Fast-food",e:"🥪",n:"Sandwich / panini",k:400},{c:"Fast-food",e:"🍜",n:"Plat de nouilles",k:450},
-  // Boissons
-  {c:"Boissons",e:"🥤",n:"Coca / soda (canette)",k:140},{c:"Boissons",e:"🧃",n:"Jus de fruits (verre)",k:110},
-  {c:"Boissons",e:"💧",n:"Eau",k:0},{c:"Boissons",e:"☕",n:"Café noir",k:5},
-  {c:"Boissons",e:"🥛",n:"Lait (verre)",k:120},{c:"Boissons",e:"🧋",n:"Bubble tea",k:300},
-  {c:"Boissons",e:"🍺",n:"Bière (33cl)",k:140},{c:"Boissons",e:"⚡",n:"Energy drink",k:160},
-  {c:"Boissons",e:"🥤",n:"Soda light / zéro",k:1},{c:"Boissons",e:"🍹",n:"Smoothie",k:180},
-  // Snacks / sucré
-  {c:"Snacks & sucré",e:"🍫",n:"Barre chocolatée",k:230},{c:"Snacks & sucré",e:"🍪",n:"Cookies (2)",k:200},
-  {c:"Snacks & sucré",e:"🥨",n:"Chips (sachet)",k:290},{c:"Snacks & sucré",e:"🍦",n:"Glace (boule)",k:140},
-  {c:"Snacks & sucré",e:"🍩",n:"Donut",k:250},{c:"Snacks & sucré",e:"🍬",n:"Bonbons (poignée)",k:150},
-  {c:"Snacks & sucré",e:"🥞",n:"Pancakes (2)",k:260},
-  // Petit-déj / autres
-  {c:"Petit-déj",e:"🥣",n:"Céréales + lait (bol)",k:250},{c:"Petit-déj",e:"🥛",n:"Yaourt",k:100},
-  {c:"Petit-déj",e:"🍯",n:"Porridge / avoine (bol)",k:220},{c:"Petit-déj",e:"🧈",n:"Tartine beurre/confiture",k:180}
+  {c:"Fruits",e:"🥭",n:"Mangue",k:100},{c:"Fruits",e:"🍍",n:"Ananas (100g)",k:50},{c:"Fruits",e:"🍉",n:"Pastèque (part)",k:90},
+  {c:"Fruits",e:"🍐",n:"Poire",k:100},{c:"Fruits",e:"🍑",n:"Pêche",k:60},{c:"Fruits",e:"🫐",n:"Myrtilles (100g)",k:60},
+  {c:"Fruits",e:"🍈",n:"Melon (part)",k:60},{c:"Fruits",e:"🥥",n:"Dattes (3)",k:70}
 ];
 var NUTRI_SYSTEM="Tu es un nutritionniste assistant. On te décrit un repas en français. "
  +"Estime les calories de CHAQUE aliment/boisson cité (portions standards), de façon réaliste. "
