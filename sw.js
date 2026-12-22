@@ -1,5 +1,5 @@
-/* Mogup — service worker (cache offline) */
-const CACHE = "mogup-v21";
+/* Mogup — service worker (cache offline + notifications push) */
+const CACHE = "mogup-v22";
 const ASSETS = [
   "./",
   "./index.html",
@@ -35,5 +35,39 @@ self.addEventListener("fetch", (e) => {
       caches.open(CACHE).then((c) => c.put(e.request, copy)).catch(() => {});
       return res;
     }).catch(() => caches.match(e.request).then((c) => c || caches.match("./index.html")))
+  );
+});
+
+/* ---- Notifications push ---- */
+const PUSH_LINES = [
+  "C'est l'heure de ton glow-up ! N'oublie pas tes tâches du jour 💪",
+  "Ta flamme t'attend 🔥 Coche tes tâches avant de dormir !",
+  "2 minutes de skincare = une meilleure peau. On y va ? ✨",
+  "Un jour coché à la fois. Garde ta série 🔥",
+  "Ton futur toi te remercie. C'est le moment de t'en occuper 💜",
+];
+self.addEventListener("push", (e) => {
+  let title = "Mogup 🔥";
+  let body = PUSH_LINES[Math.floor(Math.random() * PUSH_LINES.length)];
+  try { if (e.data) { const d = e.data.json(); if (d.title) title = d.title; if (d.body) body = d.body; } } catch (_) {}
+  e.waitUntil(
+    self.registration.showNotification(title, {
+      body,
+      icon: "./icon-192.png",
+      badge: "./icon-192.png",
+      tag: "mogup-reminder",
+      renotify: true,
+      vibrate: [80, 40, 80],
+      data: { url: "./" },
+    })
+  );
+});
+self.addEventListener("notificationclick", (e) => {
+  e.notification.close();
+  e.waitUntil(
+    self.clients.matchAll({ type: "window", includeUncontrolled: true }).then((cl) => {
+      for (const c of cl) { if ("focus" in c) return c.focus(); }
+      if (self.clients.openWindow) return self.clients.openWindow("./");
+    })
   );
 });

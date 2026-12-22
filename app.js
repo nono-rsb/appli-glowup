@@ -1117,23 +1117,77 @@ $("calSave").onclick=function(){
 /* ===================================================================
    RAPPELS / NOTIFICATIONS
    =================================================================== */
+/* ---- Notifications push (même app fermée, via serveur Cloudflare) ---- */
+var PUSH_VAPID="BGpwK7ROowWilbJs51Vk7B8yI2LJH-MXE7fw6CQPgnBThssfrGsSvOMy4j-RikGwELWJMC00cNEghVMNfUWUI00";
+function pushServer(){ return (localStorage.getItem("mogup.pushurl")||"").replace(/\/+$/,""); }
+function pushSupported(){ return ("serviceWorker" in navigator)&&("PushManager" in window)&&("Notification" in window); }
+function isIOS(){ return /iphone|ipad|ipod/i.test(navigator.userAgent)||(navigator.platform==="MacIntel"&&navigator.maxTouchPoints>1); }
+function isStandalone(){ return window.navigator.standalone===true||(window.matchMedia&&window.matchMedia("(display-mode: standalone)").matches); }
+function urlB64ToUint8(b64){ var pad="=".repeat((4-b64.length%4)%4); var s=(b64+pad).replace(/-/g,"+").replace(/_/g,"/"); var raw=atob(s); var u8=new Uint8Array(raw.length); for(var i=0;i<raw.length;i++) u8[i]=raw.charCodeAt(i); return u8; }
+function remindersPayload(){ return (state.reminders||[]).map(function(r){ var p=(r.time||"20:00").split(":"); return {h:parseInt(p[0],10)||0,m:parseInt(p[1],10)||0}; }); }
+function tzOffset(){ return -new Date().getTimezoneOffset(); }
+function getPushSub(){ if(!pushSupported()) return Promise.resolve(null); return navigator.serviceWorker.ready.then(function(reg){ return reg.pushManager.getSubscription(); }); }
+function postPush(path,body){ var srv=pushServer(); if(!srv) return Promise.reject(new Error("no-server")); return fetch(srv+path,{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(body)}).then(function(r){ return r.json().catch(function(){return {};}).then(function(j){ return {ok:r.ok,status:r.status,j:j}; }); }); }
+function syncPush(){ if(!pushServer()) return; getPushSub().then(function(sub){ if(!sub) return; postPush("/subscribe",{subscription:sub.toJSON(),reminders:remindersPayload(),offset:tzOffset()}).catch(function(){}); }); }
 function renderNotifState(){
-  var el=$("notifState"); var en=$("enableNotif");
-  if(!("Notification" in window)){ el.textContent="Notifications non supportées sur ce navigateur."; en.style.display="none"; return; }
-  if(Notification.permission==="granted"){ el.textContent="Notifications activées ✅ — tu recevras tes rappels (app ouverte/en arrière-plan). Zappe un jour = flamme perdue 🔥"; en.style.display="none"; }
-  else if(Notification.permission==="denied"){ el.textContent="Notifications bloquées. Autorise-les dans les réglages du navigateur."; en.style.display="none"; }
-  else { el.textContent="Active les notifications pour tes rappels quotidiens."; en.style.display=""; }
+  var el=$("notifState"), en=$("enableNotif"), test=$("pushTest");
+  if(!pushSupported()){ el.textContent="Notifications non supportées sur ce navigateur."; en.style.display="none"; if(test)test.hidden=true; return; }
+  if($("iosInstall")) $("iosInstall").hidden=!(isIOS()&&!isStandalone());
+  getPushSub().then(function(sub){
+    var subscribed=!!sub&&Notification.permission==="granted";
+    if(subscribed){
+      el.textContent="Notifications activées ✅ — rappels même app fermée. Zappe un jour = flamme perdue 🔥";
+      en.style.display="none"; if(test)test.hidden=false; syncPush();
+    } else if(Notification.permission==="denied"){
+      el.textContent="Notifications bloquées. Autorise-les dans les réglages de ton téléphone.";
+      en.style.display=""; if(test)test.hidden=true;
+    } else {
+      el.textContent="Active les notifications pour tes rappels quotidiens, même quand l'app est fermée.";
+      en.style.display=""; if(test)test.hidden=true;
+    }
+  }).catch(function(){});
 }
-$("enableNotif").onclick=function(){
-  if(!("Notification" in window)) return;
-  Notification.requestPermission().then(function(p){ renderNotifState(); if(p==="granted"){ new Notification("Mogup 🔥",{body:"Rappels activés. On construit ton glow-up !"}); } });
-};
+function enablePush(){
+  var msg=$("pushMsg");
+  if(!pushSupported()){ msg.textContent="Ton navigateur ne gère pas les notifications push."; return; }
+  if(isIOS()&&!isStandalone()){ $("iosInstall").hidden=false; msg.textContent="👆 Ajoute d'abord Mogup à ton écran d'accueil (étapes ci-dessus), puis rouvre l'app depuis l'icône."; return; }
+  if(!pushServer()){ $("pushCfg").hidden=false; $("pushUrl").value=""; msg.textContent="⚙️ Colle d'abord l'adresse de ton serveur de notifications (section avancée juste en dessous)."; return; }
+  msg.textContent="Autorisation en cours…";
+  Notification.requestPermission().then(function(p){
+    if(p!=="granted"){ msg.textContent="Notifications refusées. Autorise-les dans les réglages de ton téléphone pour recevoir tes rappels."; renderNotifState(); return; }
+    navigator.serviceWorker.ready.then(function(reg){
+      return reg.pushManager.getSubscription().then(function(s){ return s||reg.pushManager.subscribe({userVisibleOnly:true,applicationServerKey:urlB64ToUint8(PUSH_VAPID)}); });
+    }).then(function(sub){
+      return postPush("/subscribe",{subscription:sub.toJSON(),reminders:remindersPayload(),offset:tzOffset()});
+    }).then(function(res){
+      if(res&&res.ok){ msg.innerHTML="✅ Notifications activées ! Tu les recevras même app fermée. Teste avec le bouton ci-dessous."; }
+      else { msg.textContent="Abonnement OK mais le serveur a répondu "+(res&&res.status)+". Vérifie l'adresse du serveur et les clés VAPID."; }
+      renderNotifState();
+    }).catch(function(err){
+      msg.textContent="Oups : "+((err&&err.message==="no-server")?"adresse du serveur manquante.":(err&&err.message)||"erreur d'abonnement.");
+      renderNotifState();
+    });
+  });
+}
+function testPush(){
+  var msg=$("pushMsg"); msg.textContent="Envoi de la notif test…";
+  getPushSub().then(function(sub){
+    if(!sub){ msg.textContent="Active d'abord les notifications."; return; }
+    return postPush("/test",{endpoint:sub.endpoint}).then(function(res){
+      msg.textContent=(res&&res.ok)?"📨 Notif test envoyée ! Elle devrait arriver dans quelques secondes (ferme l'app pour bien voir).":"Le serveur a répondu "+(res&&res.status)+". Vérifie les clés VAPID dans Cloudflare.";
+    });
+  }).catch(function(err){ msg.textContent="Erreur : "+((err&&err.message==="no-server")?"adresse du serveur manquante.":(err&&err.message)||""); });
+}
+$("enableNotif").onclick=enablePush;
+if($("pushTest")) $("pushTest").onclick=testPush;
+if($("pushCfgToggle")) $("pushCfgToggle").onclick=function(){ var c=$("pushCfg"); c.hidden=!c.hidden; if(!c.hidden) $("pushUrl").value=pushServer(); };
+if($("pushUrlSave")) $("pushUrlSave").onclick=function(){ var v=($("pushUrl").value||"").trim(); if(v&&!/^https:\/\//i.test(v)){ $("pushMsg").textContent="L'adresse doit commencer par https://"; return; } localStorage.setItem("mogup.pushurl",v); $("pushMsg").textContent=v?"Serveur enregistré ✅ — tu peux activer les notifications.":"Adresse effacée."; };
 function renderReminders(){
   var box=$("reminderRows"); box.innerHTML="";
   (state.reminders||[]).forEach(function(r){
     var el=document.createElement("div"); el.className="rr";
     el.innerHTML='<b>'+esc(r.label)+'</b><span class="rr-time">'+esc(r.time)+'</span><button aria-label="Supprimer">✕</button>';
-    el.querySelector("button").onclick=function(){ state.reminders=state.reminders.filter(function(x){return x.id!==r.id;}); save(); renderReminders(); };
+    el.querySelector("button").onclick=function(){ state.reminders=state.reminders.filter(function(x){return x.id!==r.id;}); save(); renderReminders(); syncPush(); };
     box.appendChild(el);
   });
 }
@@ -1142,7 +1196,7 @@ $("remCancel").onclick=function(){ closeSheet("reminderModal"); };
 $("remSave").onclick=function(){
   var label=($("remLabel").value||"").trim()||"Rappel glow-up";
   var time=$("remTime").value||"20:00";
-  state.reminders.push({id:uid(),label:label,time:time}); save(); renderReminders(); closeSheet("reminderModal");
+  state.reminders.push({id:uid(),label:label,time:time}); save(); renderReminders(); closeSheet("reminderModal"); syncPush();
   toast("Rappel ajouté 🔔");
 };
 var reminderLoop=null, firedToday={};

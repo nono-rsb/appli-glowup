@@ -268,9 +268,27 @@
         <h3 class="s-title">Notifications & flammes 🔔</h3>
         <div class="glass card-pad">
           <p class="muted small" id="notifState">Reçois un rappel chaque jour. Si tu zappes, tu perds ta flamme 🔥</p>
-          <button class="btn-ghost-g full" id="enableNotif">Activer les notifications</button>
+          <div id="iosInstall" class="ios-install" hidden>
+            <b>📲 Sur iPhone, une étape avant les notifs :</b>
+            <ol>
+              <li>Appuie sur <b>Partager</b> <span class="ios-ic">⬆️</span> en bas de Safari</li>
+              <li>Choisis <b>« Sur l'écran d'accueil »</b></li>
+              <li>Ouvre Mogup depuis l'icône ajoutée, puis reviens ici</li>
+            </ol>
+          </div>
+          <button class="btn-ghost-g full" id="enableNotif">🔔 Activer les notifications</button>
+          <button class="btn-chip full" id="pushTest" hidden style="margin-top:8px">📨 Envoyer une notif test</button>
+          <p id="pushMsg" class="small" style="margin-top:8px;line-height:1.5"></p>
           <div id="reminderRows" class="reminder-rows"></div>
           <button class="btn-chip full" id="addReminder">+ Ajouter un rappel</button>
+          <button class="link-btn" id="pushCfgToggle" style="margin-top:10px">⚙️ Serveur de notifications (avancé)</button>
+          <div id="pushCfg" hidden style="margin-top:8px">
+            <p class="muted small" style="margin:0 0 6px">Colle l'adresse de ton Worker Cloudflare (ex : https://mogup-push.ton-compte.workers.dev)</p>
+            <div class="key-row">
+              <input type="text" id="pushUrl" placeholder="https://…workers.dev" autocomplete="off" />
+              <button class="btn-chip" id="pushUrlSave">OK</button>
+            </div>
+          </div>
         </div>
 
         <h3 class="s-title">Mon profil</h3>

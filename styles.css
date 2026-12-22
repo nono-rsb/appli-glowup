@@ -375,6 +375,13 @@ textarea{resize:none;line-height:1.5}
 .nutri-sum .ns-row b{font-weight:800}
 .nutri-advice{margin:10px 0 0;padding:12px 14px;border-radius:12px;font-size:13.5px;line-height:1.5;background:var(--grad-soft);border:1px solid var(--stroke-soft)}
 
+/* iOS install hint */
+.ios-install{margin:4px 0 12px;padding:12px 14px;border-radius:14px;background:var(--grad-soft);border:1px solid var(--stroke-soft);font-size:13.5px;line-height:1.5}
+.ios-install b{font-size:13.5px}
+.ios-install ol{margin:8px 0 0;padding-left:20px}
+.ios-install li{margin:4px 0}
+.ios-ic{display:inline-block;padding:0 4px}
+
 /* Quick actions (accueil) */
 .quick-row{display:grid;grid-template-columns:1fr 1fr;gap:10px}
 .quick-btn{display:flex;flex-direction:column;align-items:flex-start;gap:2px;padding:14px 15px;border:1px solid var(--stroke);text-align:left}
