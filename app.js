@@ -38,6 +38,9 @@ function levelFromScore(s){
   for(var i=0;i<LEVELS.length;i++){ if(s>=LEVELS[i].min) L=LEVELS[i]; }
   return L.name;
 }
+// Couleur néon selon la note (style PSL)
+function scoreClass(n){ n=Number(n)||0; if(n>=6.5)return "good"; if(n>=5)return "avg"; if(n>=3.5)return "low"; return "bad"; }
+function scoreHex(n){ n=Number(n)||0; if(n>=6.5)return "#39e08b"; if(n>=5)return "#ffd24a"; if(n>=3.5)return "#ff9e40"; return "#ff5c6c"; }
 
 /* Questionnaire */
 var QUESTIONS = [
@@ -272,6 +275,25 @@ function finishAnalysis(fromOnboarding,msg){
   toast(msg);
 }
 
+// Ordre + libellés des 4 zones du visage (style PSL)
+var TIER_DEFS=[
+  {key:"yeux",label:"Yeux",emoji:"👁️"},
+  {key:"superieur",label:"Tiers supérieur",emoji:"🧠"},
+  {key:"milieu",label:"Milieu du visage",emoji:"👃"},
+  {key:"inferieur",label:"Tiers inférieur",emoji:"🦷"}
+];
+function normTiers(t){
+  if(!t||typeof t!=="object") return null;
+  var out={}, any=false;
+  TIER_DEFS.forEach(function(d){
+    var v=t[d.key];
+    var note=clampScore(v&&typeof v==="object"?v.note:v);
+    var conseil=(v&&typeof v==="object"&&v.conseil)?String(v.conseil):"";
+    if(note!==null){ any=true; }
+    out[d.key]={note:note,conseil:conseil};
+  });
+  return any?out:null;
+}
 function applyAnalysis(res,aiDone){
   res=res||{};
   var aspects=Array.isArray(res.aspects)?res.aspects:[];
@@ -285,6 +307,7 @@ function applyAnalysis(res,aiDone){
     resume: res.resume||"",
     pointsForts: Array.isArray(res.pointsForts)?res.pointsForts:[],
     morphologie: (res.morphologie&&typeof res.morphologie==="object")?res.morphologie:null,
+    tiers: normTiers(res.tiers),
     aspects: aspects,
     ameliorations: ameliorations
   };
@@ -438,13 +461,15 @@ function analysisPrompt(a){
   +'"resume":"2-3 phrases personnalisées et motivantes",'
   +'"pointsForts":["2 à 4 atouts précis repérés sur les photos"],'
   +'"morphologie":{"formeVisage":"ovale/rond/carré/long/triangle/cœur","canthalTilt":"positif/neutre/négatif","masseGrasseVisage":"bas/moyen/élevé","symetrie":"bonne/correcte/à travailler"},'
+  +'"tiers":{'
+  +'"yeux":{"note":number,"conseil":"canthal tilt, forme, cernes, regard"},'
+  +'"superieur":{"note":number,"conseil":"tiers supérieur : front, implantation des cheveux, sourcils"},'
+  +'"milieu":{"note":number,"conseil":"milieu du visage : nez, pommettes, projection, longueur"},'
+  +'"inferieur":{"note":number,"conseil":"tiers inférieur : mâchoire, menton, lèvres, angle gonial"}'
+  +'},'
   +'"aspects":['
   +'{"nom":"Peau","note":number,"conseil":"concret"},'
-  +'{"nom":"Yeux / regard","note":number,"conseil":"mentionne le canthal tilt, cernes…"},'
-  +'{"nom":"Mâchoire / profil","note":number,"conseil":"angle, projection, gras…"},'
-  +'{"nom":"Pommettes / structure","note":number,"conseil":"…"},'
   +'{"nom":"Cheveux / coupe","note":number,"conseil":"coupe selon la forme du visage"},'
-  +'{"nom":"Sourcils & pilosité","note":number,"conseil":"…"},'
   +'{"nom":"Dents / sourire","note":number,"conseil":"…"},'
   +'{"nom":"Harmonie / symétrie","note":number,"conseil":"…"}'
   +'],'
@@ -590,21 +615,44 @@ function renderScoreEvo(){
     +'<polyline points="'+poly+'" stroke="url(#evoG)"/>'+circles+'</svg>'
     +'<div class="evo-x"><span>'+fmt(d1)+' · '+first+'/10</span><span>'+fmt(d2)+' · '+last+'/10</span></div></div>';
 }
+function pslCell(label,n){
+  var has=n!==null&&n!==undefined;
+  var cls=has?scoreClass(n):"";
+  var tier=has?levelFromScore(n):"—";
+  return '<div class="psl-cell"><small>'+label+'</small>'
+    +'<div class="psl-row"><b>'+(has?n:"—")+'</b><span class="pr-dot '+cls+'"></span><span class="pr-tier">'+esc(tier)+'</span></div>'
+    +'<div class="pr-bar"><span class="'+cls+'" style="width:'+(has?Math.round(n*10):0)+'%"></span></div></div>';
+}
+function renderRegions(an){
+  var box=$("regionCards"); if(!box) return; box.innerHTML="";
+  if(!an || !an.tiers){ return; }
+  TIER_DEFS.forEach(function(d){
+    var t=an.tiers[d.key]||{}; var n=(t.note!==null&&t.note!==undefined)?t.note:null;
+    var has=n!==null; var cls=has?scoreClass(n):"";
+    var el=document.createElement("div"); el.className="psl-region";
+    el.innerHTML='<div class="pr-head"><span class="pr-emoji">'+d.emoji+'</span><span class="pr-name">'+d.label.toUpperCase()+'</span></div>'
+      +'<div class="pr-row"><b class="pr-num">'+(has?n:"—")+'</b><span class="pr-slash">/10</span><span class="pr-dot '+cls+'"></span><span class="pr-tier">'+(has?esc(levelFromScore(n)):"—")+'</span></div>'
+      +'<div class="pr-bar"><span class="'+cls+'" style="width:'+(has?Math.round(n*10):0)+'%"></span></div>'
+      +(t.conseil?'<p class="pr-tip">'+esc(t.conseil)+'</p>':'');
+    box.appendChild(el);
+  });
+}
 function renderAnalyse(){
   renderScoreEvo();
   var an=state.analysis;
-  var sg=$("scoreGlobal"), cl=$("curLevel"), sp=$("scorePotential");
+  var hero=$("scoreHero");
   if(an && an.scoreGlobal){
-    sg.textContent=an.scoreGlobal;
-    cl.textContent=levelFromScore(an.scoreGlobal);
-    sp.textContent="Potentiel : "+an.potentiel+"/10 ("+levelFromScore(an.potentiel)+")";
+    hero.className="psl-duo-card";
+    hero.innerHTML=pslCell("PSL",an.scoreGlobal)+pslCell("POTENTIEL",an.potentiel);
   } else {
-    sg.textContent="—"; cl.textContent="Pas de score";
+    hero.className="glass score-hero";
     var hasKey=!!localStorage.getItem(KEY_GEMINI), hasPh=!!(state.photos.front||state.photos.left||state.photos.right);
-    sp.textContent = (lastAiError&&hasKey) ? "⚠️ L'IA n'a pas répondu — va dans Profil → 🧪 Tester ma clé"
+    var hint=(lastAiError&&hasKey) ? "⚠️ L'IA n'a pas répondu — va dans Profil → 🧪 Tester ma clé"
       : (hasPh&&!hasKey) ? "Ajoute ta clé IA (Profil) pour analyser tes photos"
-      : "Ajoute des photos + ta clé IA pour un score";
+      : "Ajoute tes photos + ta clé IA pour obtenir ton PSL";
+    hero.innerHTML='<div class="score-big"><b>—</b><small>/10</small></div><div class="score-meta"><div class="level-badge">Pas de score</div><p class="muted small">'+esc(hint)+'</p></div>';
   }
+  renderRegions(an);
 
   var al=$("aspectList"); al.innerHTML="";
   if(an && an.resume){ var r=document.createElement("div"); r.className="improve"; r.innerHTML='<p style="margin:0">'+esc(an.resume)+'</p>'; al.appendChild(r); }
@@ -1410,44 +1458,71 @@ $("viewerClose").onclick=closeViewer;
 /* ===================================================================
    CARTE À PARTAGER (canvas)
    =================================================================== */
+var FS="-apple-system,system-ui,'Segoe UI',sans-serif";
+function barTrack(g,x,y,w,n){
+  g.fillStyle="rgba(255,255,255,.12)"; roundRect(g,x,y,w,16,8); g.fill();
+  var fw=Math.max(16,w*Math.min(1,(Number(n)||0)/10)), col=scoreHex(n);
+  g.save(); g.shadowColor=col; g.shadowBlur=18; g.fillStyle=col; roundRect(g,x,y,fw,16,8); g.fill(); g.restore();
+}
+function shareScoreCell(g,x,y,w,label,n){
+  var h=180;
+  g.fillStyle="rgba(20,24,42,.95)"; roundRect(g,x,y,w,h,28); g.fill();
+  g.lineWidth=2; g.strokeStyle="rgba(92,225,255,.35)"; roundRect(g,x,y,w,h,28); g.stroke();
+  g.textAlign="left"; g.textBaseline="alphabetic";
+  g.fillStyle="#5ce1ff"; g.font="800 28px "+FS; g.fillText(label, x+26, y+46);
+  g.fillStyle="#fff"; g.font="900 80px "+FS; g.fillText(String(n), x+24, y+128);
+  var nw=g.measureText(String(n)).width;
+  g.fillStyle=scoreHex(n); g.beginPath(); g.arc(x+24+nw+28, y+104, 10, 0, Math.PI*2); g.fill();
+  g.fillStyle="#eceafb"; g.font="700 28px "+FS; g.fillText(levelFromScore(n), x+24+nw+48, y+114);
+  barTrack(g, x+26, y+148, w-52, n);
+}
+function shareRegion(g,x,y,w,name,n){
+  g.textAlign="left"; g.textBaseline="alphabetic";
+  g.fillStyle="#bfe6ff"; g.font="800 28px "+FS; g.fillText(name, x, y);
+  g.textAlign="right"; g.fillStyle="#fff"; g.font="800 36px "+FS; g.fillText(String(n), x+w, y);
+  barTrack(g, x, y+16, w, n);
+}
 function shareCard(){
   var an=state.analysis, acc=state.account||{pseudo:"toi",avatar:"😎"};
   var W=1080,H=1350, c=document.createElement("canvas"); c.width=W; c.height=H;
   var g=c.getContext("2d");
-  var grad=g.createLinearGradient(0,0,W,H);
-  grad.addColorStop(0,"#5ce1ff"); grad.addColorStop(.5,"#9a5cff"); grad.addColorStop(1,"#ff5ca8");
-  g.fillStyle=grad; g.fillRect(0,0,W,H);
-  // panneau verre
-  g.fillStyle="rgba(10,7,20,0.55)"; roundRect(g,70,120,W-140,H-240,48); g.fill();
-  g.textAlign="center"; g.fillStyle="#fff";
-  g.font="700 44px -apple-system,system-ui,sans-serif"; g.fillText("MOGUP", W/2, 230);
-  g.font="120px -apple-system,system-ui,sans-serif"; g.fillText(acc.avatar, W/2, 400);
-  g.font="800 64px -apple-system,system-ui,sans-serif"; g.fillText("@"+acc.pseudo, W/2, 500);
+  function render(photo){
+    var bg=g.createLinearGradient(0,0,0,H); bg.addColorStop(0,"#140b26"); bg.addColorStop(1,"#0a0613");
+    g.fillStyle=bg; g.fillRect(0,0,W,H);
+    var halo=g.createRadialGradient(W/2,170,10,W/2,170,760); halo.addColorStop(0,"rgba(92,225,255,.22)"); halo.addColorStop(1,"rgba(92,225,255,0)");
+    g.fillStyle=halo; g.fillRect(0,0,W,560);
+    g.textAlign="center"; g.textBaseline="alphabetic";
+    g.fillStyle="#5ce1ff"; g.font="800 38px "+FS; g.fillText("MOGUP", W/2, 108);
+    // photo ronde
+    var cx=W/2, cy=290, R=140;
+    g.save(); g.beginPath(); g.arc(cx,cy,R,0,Math.PI*2); g.clip();
+    if(photo){ var s=Math.max(2*R/photo.width,2*R/photo.height), pw=photo.width*s, ph=photo.height*s; g.drawImage(photo,cx-pw/2,cy-ph/2,pw,ph); }
+    else { g.fillStyle="#1a1430"; g.fillRect(cx-R,cy-R,2*R,2*R); g.fillStyle="#fff"; g.font="150px "+FS; g.textBaseline="middle"; g.fillText(acc.avatar||"😎",cx,cy+6); g.textBaseline="alphabetic"; }
+    g.restore();
+    g.lineWidth=8; var rg=g.createLinearGradient(cx-R,cy-R,cx+R,cy+R); rg.addColorStop(0,"#5ce1ff"); rg.addColorStop(1,"#ff5ca8");
+    g.strokeStyle=rg; g.beginPath(); g.arc(cx,cy,R+5,0,Math.PI*2); g.stroke();
+    g.textAlign="center"; g.fillStyle="#fff"; g.font="900 56px "+FS; g.fillText("@"+acc.pseudo, W/2, 500);
 
-  var sc=an&&an.scoreGlobal;
-  if(sc){
-    g.font="800 200px -apple-system,system-ui,sans-serif"; g.fillText(String(sc), W/2, 760);
-    g.font="600 54px -apple-system,system-ui,sans-serif"; g.fillStyle="rgba(255,255,255,.8)"; g.fillText("/ 10", W/2, 820);
-    // badge niveau
-    var lvl=levelFromScore(sc);
-    g.fillStyle="#fff"; g.font="800 56px -apple-system,system-ui,sans-serif";
-    var bw=g.measureText(lvl).width+80;
-    var bgrad=g.createLinearGradient(W/2-bw/2,0,W/2+bw/2,0); bgrad.addColorStop(0,"#5ce1ff"); bgrad.addColorStop(1,"#ff5ca8");
-    g.fillStyle=bgrad; roundRect(g,W/2-bw/2,880,bw,96,48); g.fill();
-    g.fillStyle="#0b0714"; g.fillText(lvl, W/2, 946);
-    if(an.potentiel){ g.fillStyle="rgba(255,255,255,.85)"; g.font="600 42px -apple-system,system-ui,sans-serif"; g.fillText("Potentiel "+an.potentiel+"/10 · "+an.dureeMois+" mois", W/2, 1060); }
-  } else {
-    g.font="700 60px -apple-system,system-ui,sans-serif"; g.fillText("Mon glow-up", W/2, 700);
-    g.font="500 44px -apple-system,system-ui,sans-serif"; g.fillStyle="rgba(255,255,255,.85)";
-    g.fillText("série de "+computeStreak()+" jours 🔥", W/2, 790);
+    var sc=an&&an.scoreGlobal;
+    if(sc){
+      var gap=24, cw=(W-160-gap)/2;
+      shareScoreCell(g, 80, 560, cw, "PSL", sc);
+      shareScoreCell(g, 80+cw+gap, 560, cw, "POTENTIEL", an.potentiel);
+      var zy=812;
+      if(an.tiers){ TIER_DEFS.forEach(function(d){ var t=an.tiers[d.key]||{}; if(t.note==null) return; shareRegion(g,80,zy,W-160,d.label.toUpperCase(),t.note); zy+=92; }); }
+      g.textAlign="center"; g.fillStyle="rgba(255,255,255,.8)"; g.font="700 38px "+FS;
+      g.fillText("Objectif "+levelFromScore(an.potentiel)+" · ≈ "+an.dureeMois+" mois", W/2, Math.min(zy+60,1248));
+    } else {
+      g.fillStyle="#fff"; g.font="800 60px "+FS; g.fillText("Mon glow-up", W/2, 700);
+      g.fillStyle="rgba(255,255,255,.8)"; g.font="600 44px "+FS; g.fillText("série de "+computeStreak()+" jours 🔥", W/2, 780);
+    }
+    g.textAlign="center"; g.fillStyle="rgba(255,255,255,.6)"; g.font="600 32px "+FS;
+    g.fillText("🔥 série "+computeStreak()+" j · record "+(state.bestStreak||0)+" · Mogup", W/2, 1300);
+    try{ openViewer(c.toDataURL("image/png"),"Ta carte Mogup ✨",null); }catch(e){ toast("Impossible de générer la carte"); }
   }
-  g.fillStyle="rgba(255,255,255,.7)"; g.font="500 36px -apple-system,system-ui,sans-serif";
-  g.fillText("série "+computeStreak()+" jours 🔥 · record "+(state.bestStreak||0), W/2, 1180);
-
-  try{
-    var url=c.toDataURL("image/png");
-    openViewer(url,"Ta carte Mogup ✨",null);
-  }catch(e){ toast("Impossible de générer la carte"); }
+  var src=state.photos&&state.photos.front;
+  if(src){ var im=new Image(); im.onload=function(){render(im);}; im.onerror=function(){render(null);}; im.src=src; }
+  else render(null);
 }
 function roundRect(g,x,y,w,h,r){ g.beginPath(); g.moveTo(x+r,y); g.arcTo(x+w,y,x+w,y+h,r); g.arcTo(x+w,y+h,x,y+h,r); g.arcTo(x,y+h,x,y,r); g.arcTo(x,y,x+w,y,r); g.closePath(); }
 

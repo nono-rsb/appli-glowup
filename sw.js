@@ -1,5 +1,5 @@
 /* Mogup — service worker (cache offline + notifications push) */
-const CACHE = "mogup-v22";
+const CACHE = "mogup-v23";
 const ASSETS = [
   "./",
   "./index.html",
