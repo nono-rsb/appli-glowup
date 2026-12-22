@@ -230,6 +230,7 @@ function finishQuiz(){
 /* ===================================================================
    4. ANALYSE (IA Gemini, sinon plan local)
    =================================================================== */
+var lastAiError=null;
 function runAnalysis(fromOnboarding){
   if(fromOnboarding){ hideAllScreens(); $("scAnalyzing").hidden=false; }
   var hasPhotos = !!(state.photos.front||state.photos.left||state.photos.right);
@@ -238,12 +239,14 @@ function runAnalysis(fromOnboarding){
 
   if(key && hasPhotos){
     geminiAnalyze().then(function(res){
+      lastAiError=null;
       applyAnalysis(res,true);
       finishAnalysis(fromOnboarding,"Analyse terminée ✨");
     }).catch(function(err){
       console.warn("IA:",err);
+      lastAiError=err;
       applyAnalysis(localAnalysis(),false);
-      finishAnalysis(fromOnboarding, key ? "IA indisponible — plan local activé" : "Plan local activé");
+      finishAnalysis(fromOnboarding, key ? "IA: "+mapGeminiError(err) : "Plan local activé");
     });
   } else {
     // pas de clé ou pas de photo → plan local
@@ -538,7 +541,10 @@ function renderAnalyse(){
     sp.textContent="Potentiel : "+an.potentiel+"/10 ("+levelFromScore(an.potentiel)+")";
   } else {
     sg.textContent="—"; cl.textContent="Pas de score";
-    sp.textContent= (state.photos.front||state.photos.left||state.photos.right) ? "Active l'IA (Profil) pour analyser tes photos" : "Ajoute des photos + ta clé IA pour un score";
+    var hasKey=!!localStorage.getItem(KEY_GEMINI), hasPh=!!(state.photos.front||state.photos.left||state.photos.right);
+    sp.textContent = (lastAiError&&hasKey) ? "⚠️ L'IA n'a pas répondu — va dans Profil → 🧪 Tester ma clé"
+      : (hasPh&&!hasKey) ? "Ajoute ta clé IA (Profil) pour analyser tes photos"
+      : "Ajoute des photos + ta clé IA pour un score";
   }
 
   var al=$("aspectList"); al.innerHTML="";
@@ -679,8 +685,37 @@ function renderProfil(){
 }
 function refreshKeyUI(){
   var has=!!localStorage.getItem(KEY_GEMINI);
-  $("aiKeyBlock").hidden=has; $("aiKeyReady").hidden=!has;
+  $("aiKeyBlock").hidden=has; $("aiKeyReady").hidden=!has; $("aiKeyTest").hidden=!has;
+  if(!has) $("aiKeyMsg").textContent="";
 }
+function mapGeminiError(err){
+  var s=err&&err.status, m=((err&&err.message)||"").toLowerCase();
+  if(!s && /failed to fetch|networkerror|load failed/.test(m)) return "❌ Impossible de joindre Google. Vérifie ta connexion (Wi-Fi/4G) ou essaie un autre navigateur. Certains bloqueurs de pub empêchent l'appel.";
+  if(/location is not supported|user location|not available in your country/.test(m)) return "❌ Gemini n'est pas encore disponible dans ta région avec ce compte. Il faut un compte Google d'un pays supporté (ou un VPN).";
+  if(s===400 && /api key not valid|api_key_invalid|invalid api key|api key expired/.test(m)) return "❌ Clé invalide. Recopie-la en entier, sans espace, depuis aistudio.google.com/apikey.";
+  if(s===403 && /(referer|referrer|application|ip|android|ios).*(restrict|blocked)|requests from referer/.test(m)) return "❌ Ta clé a des restrictions. Recrée-la SANS restriction d'application sur aistudio.google.com/apikey.";
+  if(s===403 && /disabled|has not been used|not been enabled|activate|permission_denied|consumer/.test(m)) return "❌ L'API Gemini n'est pas activée pour cette clé. Génère la clé directement sur aistudio.google.com/apikey (pas via un projet Google Cloud).";
+  if(s===429 || /quota|resource_exhausted|rate limit/.test(m)) return "⏳ Quota atteint pour le moment. Attends quelques minutes puis réessaie.";
+  if(s===404) return "❌ Aucun modèle compatible trouvé pour cette clé. Réessaie, ou recrée une clé sur aistudio.google.com/apikey.";
+  if(s===400) return "❌ Requête refusée (400). Souvent une clé mal copiée : recopie-la depuis aistudio.google.com/apikey.";
+  return "❌ Erreur "+(s||"réseau")+(err&&err.message?" : "+err.message:"")+". Réessaie ou recrée ta clé.";
+}
+$("aiKeyTest").onclick=function(){
+  var key=localStorage.getItem(KEY_GEMINI); if(!key){ toast("Ajoute ta clé d'abord"); return; }
+  var btn=this, msg=$("aiKeyMsg");
+  btn.disabled=true; btn.textContent="⏳ Test en cours…"; msg.style.color="var(--muted)"; msg.textContent="Connexion à Google…";
+  var body={contents:[{parts:[{text:"Réponds uniquement par ce JSON exact: {\"ok\":true}"}]}],generationConfig:{temperature:0,responseMimeType:"application/json"}};
+  var cached=localStorage.getItem(KEY_MODEL);
+  var chain=cached?[cached].concat(MODELS.filter(function(m){return m!==cached;})):MODELS.slice();
+  tryModels(chain,key,body).then(function(){
+    msg.style.color="var(--ok)";
+    var mdl=localStorage.getItem(KEY_MODEL)||"gemini";
+    msg.textContent="✅ Ça marche ! Clé valide ("+mdl+"). Tu peux lancer l'analyse de tes photos.";
+  }).catch(function(err){
+    console.warn("test clé:",err);
+    msg.style.color="var(--danger)"; msg.textContent=mapGeminiError(err);
+  }).then(function(){ btn.disabled=false; btn.textContent="🧪 Tester ma clé IA"; });
+};
 $("aiKeySave").onclick=function(){
   var v=($("aiKeyInput").value||"").trim();
   if(v.length<10){ toast("Clé invalide"); return; }
