@@ -67,6 +67,8 @@ function blankState(){
     onboarding:{answers:{}},
     photos:{front:null,left:null,right:null},
     analysis:null,                // {aiDone,date,scoreGlobal,potentiel,dureeMois,resume,pointsForts,aspects,ameliorations}
+    analysisHistory:[],           // [{date,score,potentiel,aspects:[{nom,note}]}]
+    chat:[],                      // [{role:'user'|'ai',text}]
     plan:[],                      // [{id,emoji,titre,desc}]
     days:{},                      // {iso:{done:{taskId:true}}}
     bestStreak:0,
@@ -286,6 +288,15 @@ function applyAnalysis(res,aiDone){
     aspects: aspects,
     ameliorations: ameliorations
   };
+  // Historique : on garde une trace horodatée de chaque analyse IA notée
+  if(aiDone && state.analysis.scoreGlobal){
+    if(!Array.isArray(state.analysisHistory)) state.analysisHistory=[];
+    state.analysisHistory.push({
+      date:Date.now(), score:state.analysis.scoreGlobal, potentiel:state.analysis.potentiel,
+      aspects:(aspects||[]).map(function(a){ return {nom:a.nom,note:clampScore(a.note)}; })
+    });
+    if(state.analysisHistory.length>60) state.analysisHistory=state.analysisHistory.slice(-60);
+  }
   // Plan : IA si fourni, sinon local
   var plan=Array.isArray(res.planQuotidien)&&res.planQuotidien.length?res.planQuotidien:localPlan();
   state.plan=plan.map(function(t){ return {id:uid(),emoji:t.emoji||"✅",titre:t.titre||"Tâche",desc:t.desc||""}; });
@@ -552,7 +563,35 @@ function toggleTask(id){
 }
 
 /* ----- Analyse ----- */
+function renderScoreEvo(){
+  var box=$("scoreEvo"); if(!box) return;
+  var h=(state.analysisHistory||[]).filter(function(x){return x.score;});
+  if(h.length<2){ box.innerHTML=""; return; }
+  var scores=h.map(function(x){return x.score;});
+  var first=scores[0], last=scores[scores.length-1], delta=Math.round((last-first)*10)/10;
+  var W=300,H=80,pad=6, min=Math.min.apply(null,scores)-0.5, max=Math.max.apply(null,scores)+0.5;
+  if(max-min<1){ max=min+1; }
+  var pts=scores.map(function(s,i){
+    var x=pad+(W-2*pad)*(scores.length===1?0.5:i/(scores.length-1));
+    var y=pad+(H-2*pad)*(1-(s-min)/(max-min));
+    return {x:x,y:y};
+  });
+  var poly=pts.map(function(p){return p.x.toFixed(1)+","+p.y.toFixed(1);}).join(" ");
+  var circles=pts.map(function(p){return '<circle cx="'+p.x.toFixed(1)+'" cy="'+p.y.toFixed(1)+'" r="3.5"/>';}).join("");
+  var dcls=delta>0?"up":delta<0?"down":"";
+  var dtxt=(delta>0?"+":"")+delta+" pt"+(Math.abs(delta)>=2?"s":"");
+  var d1=new Date(h[0].date), d2=new Date(h[h.length-1].date);
+  var fmt=function(d){return d.toLocaleDateString("fr-FR",{day:"2-digit",month:"short"});};
+  box.innerHTML='<div class="evo-card"><div class="evo-top"><b>📈 Évolution de ton score</b>'
+    +'<span class="evo-delta '+dcls+'">'+esc(dtxt)+'</span></div>'
+    +'<svg class="evo-chart" viewBox="0 0 '+W+' '+H+'" preserveAspectRatio="none">'
+    +'<defs><linearGradient id="evoG" x1="0" y1="0" x2="'+W+'" y2="0" gradientUnits="userSpaceOnUse">'
+    +'<stop offset="0" stop-color="#5ce1ff"/><stop offset="0.5" stop-color="#9a5cff"/><stop offset="1" stop-color="#ff5ca8"/></linearGradient></defs>'
+    +'<polyline points="'+poly+'" stroke="url(#evoG)"/>'+circles+'</svg>'
+    +'<div class="evo-x"><span>'+fmt(d1)+' · '+first+'/10</span><span>'+fmt(d2)+' · '+last+'/10</span></div></div>';
+}
 function renderAnalyse(){
+  renderScoreEvo();
   var an=state.analysis;
   var sg=$("scoreGlobal"), cl=$("curLevel"), sp=$("scorePotential");
   if(an && an.scoreGlobal){
@@ -651,7 +690,28 @@ function renderProgres(){
     hm.appendChild(i2);
   }
 
+  renderBeforeAfter();
   renderProgGallery();
+}
+function baPhotos(){
+  // Candidats : photo de face de l'onboarding (baseline) + photos d'évolution
+  var cands=[];
+  if(state.photos&&state.photos.front) cands.push({data:state.photos.front,date:(state.account&&state.account.createdAt)||0});
+  (state.progPhotos||[]).forEach(function(p){ cands.push({data:p.data,date:p.date}); });
+  cands.sort(function(a,b){return a.date-b.date;});
+  return cands;
+}
+function renderBeforeAfter(){
+  var box=$("beforeAfter"); if(!box) return;
+  var c=baPhotos();
+  if(c.length<2){ box.innerHTML='<div class="evo-card"><p class="muted small" style="margin:0;text-align:center">Ajoute au moins 2 photos (même angle, même lumière) pour comparer ton avant/après 🔥</p></div>'; return; }
+  var before=c[0], after=c[c.length-1];
+  var fmt=function(d){ return d?new Date(d).toLocaleDateString("fr-FR",{day:"2-digit",month:"short",year:"2-digit"}):""; };
+  box.innerHTML='<div class="ba-grid">'
+    +'<div class="ba-col"><span class="ba-tag">AVANT</span><img src="'+before.data+'"/><span class="ba-date">'+fmt(before.date)+'</span></div>'
+    +'<div class="ba-col"><span class="ba-tag">APRÈS</span><img src="'+after.data+'"/><span class="ba-date">'+fmt(after.date)+'</span></div>'
+    +'</div>';
+  box.querySelectorAll(".ba-col img").forEach(function(img){ img.onclick=function(){ openViewer(img.src,"",null); }; });
 }
 function activeDay(iso){ var d=state.days[iso]; return !!(d&&d.done&&Object.keys(d.done).length>0); }
 function computeStreak(){
@@ -1097,6 +1157,181 @@ function startReminderLoop(){
       if(r.time===hhmm && !firedToday[key]){ firedToday[key]=true; try{ new Notification("Mogup 🔥",{body:r.label+" — n'oublie pas, garde ta flamme !"}); }catch(e){} }
     });
   },25000);
+}
+
+/* ===================================================================
+   COACH IA — CHAT
+   =================================================================== */
+var CHAT_SUGGESTS=["Quelle coupe pour mon visage ?","Routine peau pour débutant","Comment avoir une mâchoire plus définie ?","Je manque de motivation, aide-moi","Que manger pour un physique sec ?"];
+$("openCoach")&&($("openCoach").onclick=openChat);
+$("chatClose")&&($("chatClose").onclick=function(){ $("chatScreen").classList.remove("open"); });
+$("chatClear")&&($("chatClear").onclick=function(){ state.chat=[]; save(); renderChat(); });
+function openChat(){
+  $("chatScreen").classList.add("open");
+  if(!state.chat||!state.chat.length){
+    state.chat=[{role:"ai",text:"Salut "+((state.account&&state.account.pseudo)||"")+" 👋 Je suis ton coach glow-up. Pose-moi une question sur ta peau, tes cheveux, ta mâchoire, le sport, la motivation… je suis là pour ça 💪"}];
+  }
+  renderChat(); renderChatSuggests();
+  setTimeout(function(){ try{$("chatText").focus();}catch(e){} },250);
+}
+function renderChat(){
+  var box=$("chatMsgs"); box.innerHTML="";
+  (state.chat||[]).forEach(function(m){
+    var b=document.createElement("div"); b.className="bubble "+(m.role==="user"?"user":"ai");
+    b.textContent=m.text; box.appendChild(b);
+  });
+  box.scrollTop=box.scrollHeight;
+}
+function renderChatSuggests(){
+  var box=$("chatSuggests"); box.innerHTML="";
+  if(state.chat && state.chat.length>2){ return; } // on cache après le début
+  CHAT_SUGGESTS.forEach(function(s){
+    var b=document.createElement("button"); b.textContent=s;
+    b.onclick=function(){ $("chatText").value=s; sendChat(); };
+    box.appendChild(b);
+  });
+}
+$("chatForm")&&($("chatForm").onsubmit=function(e){ e.preventDefault(); sendChat(); });
+var chatBusy=false;
+function sendChat(){
+  if(chatBusy) return;
+  var txt=($("chatText").value||"").trim(); if(!txt) return;
+  var key=localStorage.getItem(KEY_GEMINI);
+  state.chat.push({role:"user",text:txt}); $("chatText").value=""; save();
+  renderChat(); renderChatSuggests();
+  if(!key){ state.chat.push({role:"ai",text:"Pour discuter avec moi, active l'IA : va dans 👤 Profil → Analyse IA et ajoute ta clé Gemini gratuite. Reviens ensuite ici 💜"}); save(); renderChat(); return; }
+  chatBusy=true;
+  var box=$("chatMsgs"); var typing=document.createElement("div"); typing.className="bubble ai typing"; typing.textContent="…"; box.appendChild(typing); box.scrollTop=box.scrollHeight;
+  chatAnswer(txt).then(function(ans){
+    typing.remove(); state.chat.push({role:"ai",text:ans}); save(); renderChat();
+  }).catch(function(err){
+    typing.remove();
+    state.chat.push({role:"ai",text:mapGeminiError(err)}); save(); renderChat();
+  }).then(function(){ chatBusy=false; });
+}
+function chatAnswer(txt){
+  var key=localStorage.getItem(KEY_GEMINI);
+  var ctx="Contexte sur la personne (reste naturel, n'énumère pas tout) : ";
+  var a=state.onboarding.answers||{};
+  ctx+=JSON.stringify(a);
+  if(state.analysis&&state.analysis.scoreGlobal){ ctx+=" Score glow-up actuel: "+state.analysis.scoreGlobal+"/10, potentiel "+state.analysis.potentiel+"/10."; }
+  var sys=COACH_SYSTEM+"\n\nTu es ici en MODE CHAT : réponds de façon courte, concrète et chaleureuse (2 à 6 phrases max, listes à puces si utile), en français, en TEXTE normal (pas de JSON). Tu peux poser une question en retour. "+ctx;
+  // Historique récent (max 8 derniers messages)
+  var hist=(state.chat||[]).slice(-9).map(function(m){ return {role:m.role==="user"?"user":"model",parts:[{text:m.text}]}; });
+  var body={contents:hist,systemInstruction:{parts:[{text:sys}]},generationConfig:{temperature:0.8}};
+  var cached=localStorage.getItem(KEY_MODEL);
+  var chain=cached?[cached].concat(MODELS.filter(function(m){return m!==cached;})):MODELS.slice();
+  return tryModelsText(chain,key,body);
+}
+// variante qui renvoie du TEXTE (pas de parseJson)
+function tryModelsText(models,key,body){ return withRetry(function(){ return callChainText(models.slice(),key,body,false); },2); }
+function callChainText(models,key,body,didDiscover){
+  if(!models.length){
+    if(!didDiscover && lastErr && lastErr.status===404) return discoverModel(key).then(function(m){ localStorage.setItem(KEY_MODEL,m); return callModelText(m,key,body); });
+    return Promise.reject(lastErr||new Error("Aucun modèle disponible"));
+  }
+  var m=models[0];
+  return callModelText(m,key,body).then(function(r){ localStorage.setItem(KEY_MODEL,m); return r; })
+    .catch(function(err){ lastErr=err; var s=err&&err.status; if(s===404||TRANSIENT.indexOf(s)>=0) return callChainText(models.slice(1),key,body,didDiscover); throw err; });
+}
+function callModelText(model,key,body){
+  var url="https://generativelanguage.googleapis.com/v1beta/models/"+model+":generateContent?key="+encodeURIComponent(key);
+  return fetch(url,{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(body)})
+    .then(function(r){ return r.json().then(function(j){ return {ok:r.ok,status:r.status,j:j}; }); })
+    .then(function(res){
+      if(!res.ok){ var e=new Error((res.j&&res.j.error&&res.j.error.message)||("HTTP "+res.status)); e.status=res.status; throw e; }
+      var txt=""; try{ txt=res.j.candidates[0].content.parts.map(function(p){return p.text||"";}).join(""); }catch(e){}
+      if(!txt) throw new Error("Réponse vide");
+      return txt.trim();
+    });
+}
+
+/* ===================================================================
+   ROUTINES & GUIDES
+   =================================================================== */
+var ROUTINES={
+  "Sport 💪":[
+    {h:"Séance débutant (maison, 15 min)",sub:"Sans matériel. 3 tours.",steps:[
+      ["Pompes (sur genoux si besoin)","Pecs, épaules, triceps","x10"],
+      ["Squats","Cuisses, fessiers","x15"],
+      ["Gainage (planche)","Abdos profonds","30 s"],
+      ["Fentes alternées","Jambes, équilibre","x10/jambe"],
+      ["Repos entre les tours","Récupération","60 s"]
+    ]},
+    {h:"Haut du corps (physique en V)",sub:"L'esthétique = épaules + dos larges.",steps:[
+      ["Pompes larges","Pecs + épaules","x12"],
+      ["Pompes diamant","Triceps","x8"],
+      ["Tractions (ou rows élastique)","Dos, biceps","x6"],
+      ["Élévations latérales (bouteilles d'eau)","Largeur d'épaules","x15"],
+      ["Dips sur chaise","Triceps, pecs bas","x10"]
+    ]},
+    {h:"Abdos & cardio (10 min)",sub:"Pour révéler la sangle abdominale.",steps:[
+      ["Crunchs","Abdos haut","x20"],
+      ["Relevés de jambes","Abdos bas","x15"],
+      ["Mountain climbers","Cardio + abdos","30 s"],
+      ["Gainage latéral","Obliques","30 s/côté"],
+      ["Burpees","Cardio full-body","x10"]
+    ]}
+  ],
+  "Visage 🗿":[
+    {h:"Mewing & posture",sub:"Effets lents mais réels, à tenir dans le temps.",steps:[
+      ["Langue à plat contre le palais","Toute la langue, pas juste la pointe","toute la journée"],
+      ["Dents légèrement en contact, lèvres fermées","Position de repos correcte","en continu"],
+      ["Menton rentré, nuque longue","Évite le \"tech neck\"","toute la journée"],
+      ["Dos droit, épaules en arrière","Change l'allure immédiatement","en continu"]
+    ]},
+    {h:"Jawline & définition",sub:"Complète une bonne hygiène de vie (le gras du visage compte le plus).",steps:[
+      ["Chewing-gum sans sucre (costaud)","Travaille les masséters","10-15 min/j"],
+      ["Baisser un léger % de gras","Révèle la mâchoire","alimentation"],
+      ["Moins de sel le soir","Réduit la rétention d'eau","quotidien"],
+      ["Bien dormir + hydratation","Dégonfle le visage","8h + 2L"]
+    ]}
+  ],
+  "Peau 🧴":[
+    {h:"Routine du matin",sub:"Simple et efficace, 2 min.",steps:[
+      ["Nettoyant doux","Visage propre, pas décapé","1"],
+      ["(Optionnel) sérum vitamine C","Éclat, anti-taches","2"],
+      ["Hydratant léger","Barrière de la peau","3"],
+      ["SPF 30-50","LE plus important anti-âge/taches","4"]
+    ]},
+    {h:"Routine du soir",sub:"La peau se répare la nuit.",steps:[
+      ["Nettoyant (double si crème solaire/pollution)","Enlève la journée","1"],
+      ["(2-3x/sem) actif : acide ou rétinol","Texture, imperfections — introduire doucement","2"],
+      ["Hydratant plus riche","Répare pendant la nuit","3"],
+      ["Dormir 8h, taie d'oreiller propre","Moins de boutons","4"]
+    ]},
+    {h:"Peau à imperfections",sub:"Les bases qui changent tout.",steps:[
+      ["Ne pas toucher/percer","Évite cicatrices & inflammation","règle d'or"],
+      ["Nettoyant doux 2x/j max","Trop décaper empire","matin+soir"],
+      ["Moins de sucre rapide & laitages","Souvent liés à l'acné","alimentation"],
+      ["Patience + régularité","La peau met 4-6 semaines à changer","constance"]
+    ]}
+  ]
+};
+var routineCat="Sport 💪";
+$("openRoutines")&&($("openRoutines").onclick=openRoutines);
+$("routinesClose")&&($("routinesClose").onclick=function(){ $("routinesScreen").classList.remove("open"); });
+function openRoutines(){ routineCat="Sport 💪"; $("routinesScreen").classList.add("open"); renderRoutineCats(); renderRoutineBody(); }
+function renderRoutineCats(){
+  var box=$("routineCats"); box.innerHTML="";
+  Object.keys(ROUTINES).forEach(function(c){
+    var b=document.createElement("button"); b.className=(c===routineCat?"active":""); b.textContent=c;
+    b.onclick=function(){ routineCat=c; renderRoutineCats(); renderRoutineBody(); $("routineBody").scrollTop=0; };
+    box.appendChild(b);
+  });
+}
+function renderRoutineBody(){
+  var box=$("routineBody"); box.innerHTML="";
+  (ROUTINES[routineCat]||[]).forEach(function(bl){
+    var el=document.createElement("div"); el.className="routine-block";
+    var steps=bl.steps.map(function(s){
+      return '<div class="routine-step"><span class="rs-n">'+(s[2]&&s[2].length<=3&&/^\d+$/.test(s[2])?s[2]:"•")+'</span>'
+        +'<div class="rs-txt"><b>'+esc(s[0])+'</b><small>'+esc(s[1])+'</small></div>'
+        +(s[2]&&!/^\d+$/.test(s[2])?'<span class="rs-reps">'+esc(s[2])+'</span>':'')+'</div>';
+    }).join("");
+    el.innerHTML='<h4>'+esc(bl.h)+'</h4><p class="rb-sub">'+esc(bl.sub)+'</p>'+steps;
+    box.appendChild(el);
+  });
 }
 
 /* ===================================================================

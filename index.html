@@ -146,6 +146,11 @@
           </div>
         </div>
 
+        <div class="quick-row">
+          <button class="glass quick-btn" id="openCoach"><span>💬</span><b>Coach IA</b><small>Pose une question</small></button>
+          <button class="glass quick-btn" id="openRoutines"><span>🧭</span><b>Routines</b><small>Sport · visage · peau</small></button>
+        </div>
+
         <div class="row-between">
           <h3 class="s-title">Ton plan du jour</h3>
           <span class="muted" id="planCount">0/0</span>
@@ -192,6 +197,8 @@
           </div>
         </div>
 
+        <div id="scoreEvo"></div>
+
         <div id="aspectList" class="aspect-list"></div>
 
         <h3 class="s-title">À améliorer en priorité</h3>
@@ -222,6 +229,9 @@
 
         <h3 class="s-title">30 derniers jours</h3>
         <div class="glass card-pad"><div id="heatmap" class="heatmap"></div></div>
+
+        <h3 class="s-title">Avant / Après 🔥</h3>
+        <div id="beforeAfter"></div>
 
         <div class="row-between">
           <h3 class="s-title">Photos d'évolution</h3>
@@ -357,6 +367,33 @@
         <button class="btn-glow" id="calSave">Calculer</button>
       </div>
     </div>
+  </div>
+
+  <!-- Coach IA — chat plein écran -->
+  <div class="chat-screen" id="chatScreen">
+    <div class="chat-head glass">
+      <div class="chat-id"><span class="chat-ava">🤖</span><div><b>Coach Mogup</b><small>Ton expert glow-up</small></div></div>
+      <div>
+        <button class="link-btn" id="chatClear">effacer</button>
+        <button class="icon-btn-x" id="chatClose" aria-label="Fermer">✕</button>
+      </div>
+    </div>
+    <div class="chat-msgs" id="chatMsgs"></div>
+    <div class="chat-suggests" id="chatSuggests"></div>
+    <form class="chat-input glass" id="chatForm">
+      <input type="text" id="chatText" placeholder="Pose ta question…" autocomplete="off" />
+      <button type="submit" id="chatSend" aria-label="Envoyer">➤</button>
+    </form>
+  </div>
+
+  <!-- Routines & guides -->
+  <div class="chat-screen" id="routinesScreen">
+    <div class="chat-head glass">
+      <div class="chat-id"><span class="chat-ava">🧭</span><div><b>Routines & guides</b><small>Sport · visage · peau</small></div></div>
+      <button class="icon-btn-x" id="routinesClose" aria-label="Fermer">✕</button>
+    </div>
+    <div class="food-cats" id="routineCats" style="padding:10px 14px 0"></div>
+    <div class="routine-body" id="routineBody"></div>
   </div>
 
   <!-- Visionneuse / carte partage -->
