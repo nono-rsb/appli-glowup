@@ -980,6 +980,7 @@ var FOOD_DB=[
   {c:"Snacks & sucré",e:"🍫",n:"Magnum",k:260},{c:"Snacks & sucré",e:"🍰",n:"Part de gâteau",k:350},
   {c:"Snacks & sucré",e:"🍮",n:"Tiramisu",k:300},{c:"Snacks & sucré",e:"🧀",n:"Cheesecake",k:400},
   {c:"Snacks & sucré",e:"🍫",n:"Brownie",k:230},{c:"Snacks & sucré",e:"🍪",n:"Barre de céréales",k:100},
+  {c:"Snacks & sucré",e:"🍪",n:"Galette bretonne (biscuit beurre)",k:60},
   // ===== Petit-déj =====
   {c:"Petit-déj",e:"🥣",n:"Céréales + lait (bol)",k:250},{c:"Petit-déj",e:"🥣",n:"Granola (bol)",k:300},
   {c:"Petit-déj",e:"🍯",n:"Porridge / avoine (bol)",k:220},{c:"Petit-déj",e:"🥛",n:"Yaourt nature",k:100},
@@ -1010,6 +1011,9 @@ var FOOD_DB=[
   {c:"Plats",e:"🥘",n:"Hachis parmentier",k:400},{c:"Plats",e:"🌶️",n:"Chili con carne",k:400},
   {c:"Plats",e:"🥗",n:"Salade César",k:450},{c:"Plats",e:"🍲",n:"Soupe (bol)",k:120},
   {c:"Plats",e:"🥘",n:"Gratin dauphinois",k:300},
+  {c:"Plats",e:"🥞",n:"Galette bretonne (sarrasin, nature)",k:170},
+  {c:"Plats",e:"🍳",n:"Galette complète (œuf jambon fromage)",k:420},
+  {c:"Plats",e:"🌭",n:"Galette-saucisse",k:350},
   // ===== Légumes =====
   {c:"Légumes",e:"🥗",n:"Salade verte (bol)",k:40},{c:"Légumes",e:"🍅",n:"Tomates (100g)",k:20},
   {c:"Légumes",e:"🥦",n:"Brocoli (100g)",k:35},{c:"Légumes",e:"🥕",n:"Carottes (100g)",k:40},
