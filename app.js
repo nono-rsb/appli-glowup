@@ -65,7 +65,7 @@ var QUESTIONS = [
 var state = load();
 function blankState(){
   return {
-    stage:"welcome",
+    stage:"auth",
     account:null,                 // {pseudo,avatar,createdAt}
     onboarding:{answers:{}},
     photos:{front:null,left:null,right:null},
@@ -86,7 +86,8 @@ function load(){
   return blankState();
 }
 var saveT=null;
-function save(){ clearTimeout(saveT); saveT=setTimeout(function(){ try{ localStorage.setItem(STORE_KEY,JSON.stringify(state)); }catch(e){ toast("Stockage plein — allège tes photos."); } },120); }
+var suppressPush=false;
+function save(){ clearTimeout(saveT); saveT=setTimeout(function(){ try{ localStorage.setItem(STORE_KEY,JSON.stringify(state)); }catch(e){ toast("Stockage plein — allège tes photos."); } if(!suppressPush && typeof cloudPush==="function") cloudPush(); },120); }
 
 /* ---------- Helpers ---------- */
 function $(id){ return document.getElementById(id); }
@@ -108,12 +109,13 @@ function applyTheme(){
 /* ===================================================================
    NAVIGATION DES ÉTAPES
    =================================================================== */
-var SCREENS=["scWelcome","scPhotos","scQuiz","scAnalyzing"];
+var SCREENS=["scAuth","scWelcome","scPhotos","scQuiz","scAnalyzing"];
 function hideAllScreens(){ SCREENS.forEach(function(id){ var e=$(id); if(e) e.hidden=true; }); $("app").hidden=true; }
 function showStage(){
   hideAllScreens();
   var st=state.stage;
-  if(st==="welcome"){ $("scWelcome").hidden=false; initWelcome(); }
+  if(st==="auth"){ $("scAuth").hidden=false; initAuth(); }
+  else if(st==="welcome"){ $("scWelcome").hidden=false; initWelcome(); }
   else if(st==="photos"){ $("scPhotos").hidden=false; initPhotos(); }
   else if(st==="quiz"){ $("scQuiz").hidden=false; initQuiz(); }
   else { $("app").hidden=false; renderApp(); }
@@ -122,6 +124,35 @@ function showStage(){
 /* ===================================================================
    1. BIENVENUE / COMPTE
    =================================================================== */
+var authScreenMode="signup";
+function initAuth(){
+  updateAuthMode();
+  var em=$("authEmail"); if(em) setTimeout(function(){ try{em.focus();}catch(e){} },200);
+}
+function updateAuthMode(){
+  var login=authScreenMode==="login";
+  $("authSub").innerHTML=login?"Connecte-toi pour retrouver ton glow-up<br/>sur tous tes appareils.":"Crée ton compte pour retrouver ton glow-up<br/>sur tous tes appareils.";
+  $("authSubmit").textContent=login?"Me connecter →":"Créer mon compte →";
+  $("authToggle").textContent=login?"Pas encore de compte ? En créer un":"J'ai déjà un compte · Me connecter";
+}
+$("authToggle").onclick=function(){ authScreenMode=authScreenMode==="login"?"signup":"login"; updateAuthMode(); $("authMsg").textContent=""; };
+$("authSkip").onclick=function(){ state.stage="welcome"; save(); showStage(); };
+$("authSubmit").onclick=function(){
+  var em=($("authEmail").value||"").trim(), pw=$("authPass").value||"", msg=$("authMsg"), btn=$("authSubmit");
+  if(!authServer()){ msg.innerHTML="Le compte cloud a besoin de ton serveur (à configurer dans Profil, une fois l'app installée). Pour l'instant, tu peux <b>continuer sans compte</b> 👇"; return; }
+  if(!em||!pw){ msg.textContent="Remplis l'email et le mot de passe."; return; }
+  var login=authScreenMode==="login";
+  btn.disabled=true; msg.textContent=login?"Connexion…":"Création du compte…";
+  (login?doLogin:doSignup)(em,pw).then(function(res){
+    if(!res.ok){ btn.disabled=false; msg.textContent="⚠️ "+res.msg; return; }
+    msg.textContent="Synchronisation…";
+    cloudPull().then(function(p){
+      if(p&&p.status==="pulled"){ toast("Content de te revoir 👋"); showStage(); }
+      else { state.stage="welcome"; save(); showStage(); }
+    });
+  }).catch(function(){ btn.disabled=false; msg.textContent="⚠️ Connexion impossible. Vérifie ton serveur (Profil)."; });
+};
+
 var wPicked=AVATARS[0];
 function initWelcome(){
   var wrap=$("wAvatars"); if(wrap && !wrap.childElementCount){
@@ -794,6 +825,8 @@ function renderProfil(){
   $("pLevel").textContent = sc? ("Niveau : "+levelFromScore(sc)+" · "+sc+"/10") : "Niveau non évalué";
   $("pSince").textContent = acc.createdAt? ("Membre depuis le "+new Date(acc.createdAt).toLocaleDateString("fr-FR")) : "";
 
+  // compte cloud
+  renderAccount();
   // clé IA
   refreshKeyUI();
   // avatars
@@ -1165,6 +1198,108 @@ $("calSave").onclick=function(){
 /* ===================================================================
    RAPPELS / NOTIFICATIONS
    =================================================================== */
+/* ===================================================================
+   COMPTE (email) + SAUVEGARDE CLOUD
+   =================================================================== */
+var KEY_TOKEN="mogup.token", KEY_EMAIL="mogup.email", KEY_SYNCAT="mogup.syncAt";
+function authToken(){ return localStorage.getItem(KEY_TOKEN)||""; }
+function authEmail(){ return localStorage.getItem(KEY_EMAIL)||""; }
+function isLogged(){ return !!authToken(); }
+function authServer(){ return pushServer(); } // même Worker Cloudflare
+function authPost(path,body){
+  var srv=authServer(); if(!srv) return Promise.reject(new Error("no-server"));
+  return fetch(srv+path,{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(body||{})})
+    .then(function(r){ return r.json().catch(function(){return {};}).then(function(j){ return {ok:r.ok,status:r.status,j:j}; }); });
+}
+function authErrFR(code){ var m={email_invalide:"Adresse email invalide.",mdp_court:"Mot de passe trop court (6 caractères minimum).",email_existe:"Un compte existe déjà avec cet email — connecte-toi.",identifiants:"Email ou mot de passe incorrect.",champs_manquants:"Remplis l'email et le mot de passe.",session:"Session expirée, reconnecte-toi."}; return m[code]||"Une erreur est survenue. Vérifie ta connexion / ton serveur."; }
+function doSignup(email,password){ return authPost("/auth/signup",{email:email,password:password}).then(function(r){ if(r.ok&&r.j.token){ localStorage.setItem(KEY_TOKEN,r.j.token); localStorage.setItem(KEY_EMAIL,r.j.email); return {ok:true}; } return {ok:false,msg:authErrFR(r.j&&r.j.error)}; }); }
+function doLogin(email,password){ return authPost("/auth/login",{email:email,password:password}).then(function(r){ if(r.ok&&r.j.token){ localStorage.setItem(KEY_TOKEN,r.j.token); localStorage.setItem(KEY_EMAIL,r.j.email); return {ok:true}; } return {ok:false,msg:authErrFR(r.j&&r.j.error)}; }); }
+function doLogout(){ var t=authToken(); localStorage.removeItem(KEY_TOKEN); localStorage.removeItem(KEY_EMAIL); localStorage.removeItem(KEY_SYNCAT); if(t) authPost("/auth/logout",{token:t}).catch(function(){}); }
+
+// Récupère les données du cloud si elles sont plus récentes que le local
+function cloudPull(){
+  if(!isLogged()||!authServer()) return Promise.resolve({status:"nologin"});
+  return authPost("/data/get",{token:authToken()}).then(function(r){
+    if(r.status===401){ doLogout(); return {status:"session"}; }
+    if(!r.ok) return {status:"error"};
+    var sv=r.j||{}, localAt=Number(localStorage.getItem(KEY_SYNCAT)||0);
+    if(sv.data && sv.updatedAt && sv.updatedAt>localAt){
+      try{
+        var s=sv.data;
+        if(s&&typeof s==="object"){
+          var b=blankState(); for(var k in b){ if(!(k in s)) s[k]=b[k]; }
+          state=s;
+          localStorage.setItem(STORE_KEY,JSON.stringify(state));
+          localStorage.setItem(KEY_SYNCAT,String(sv.updatedAt));
+          return {status:"pulled"};
+        }
+      }catch(e){}
+      return {status:"error"};
+    }
+    // local à jour ou plus récent → on pousse le local pour aligner
+    if(!sv.data || (sv.updatedAt||0)<localAt) cloudPush(true);
+    return {status:"uptodate"};
+  }).catch(function(){ return {status:"error"}; });
+}
+// Envoie l'état local au cloud (débounce)
+var syncing=false, syncT=null;
+function cloudPush(now){
+  if(!isLogged()||!authServer()) return;
+  clearTimeout(syncT);
+  syncT=setTimeout(function(){
+    if(syncing) return; syncing=true;
+    var at=Date.now();
+    authPost("/data/put",{token:authToken(),data:state,updatedAt:at}).then(function(r){
+      if(r.ok){ localStorage.setItem(KEY_SYNCAT,String(r.j.updatedAt||at)); if(typeof renderAccount==="function"&&!$("app").hidden) renderAccount(); }
+      else if(r.status===401){ doLogout(); if(typeof renderAccount==="function") renderAccount(); }
+    }).catch(function(){}).then(function(){ syncing=false; });
+  }, now?0:2500);
+}
+function syncLabel(){ var at=Number(localStorage.getItem(KEY_SYNCAT)||0); if(!at) return "pas encore sauvegardé"; return "sauvegardé "+new Date(at).toLocaleString("fr-FR",{day:"2-digit",month:"short",hour:"2-digit",minute:"2-digit"}); }
+
+// Rendu de la carte Compte (Profil)
+var accountMode="signup"; // ou "login"
+function renderAccount(){
+  var box=$("accountCard"); if(!box) return;
+  if(isLogged()){
+    box.innerHTML='<div class="acc-logged"><span class="acc-ava">☁️</span><div class="acc-info"><b>'+esc(authEmail())+'</b>'
+      +'<p class="muted small" id="accSync">✅ Synchronisé · '+esc(syncLabel())+'</p></div></div>'
+      +'<div class="backup-row" style="margin-top:12px"><button class="btn-chip" id="accSyncNow">☁️ Sauvegarder</button>'
+      +'<button class="btn-chip" id="accLogout">Se déconnecter</button></div>'
+      +'<p class="muted small" style="margin-top:10px">Tes données (profil, analyses, repas, photos) sont sauvegardées sur ton serveur privé et te suivent sur tes autres appareils.</p>';
+    $("accSyncNow").onclick=function(){ cloudPush(true); toast("Sauvegarde en cours ☁️"); };
+    $("accLogout").onclick=function(){ if(confirm("Se déconnecter ? Tes données restent sur cet appareil.")){ doLogout(); renderAccount(); toast("Déconnecté"); } };
+    return;
+  }
+  if(!authServer()){
+    box.innerHTML='<p class="muted small" style="margin:0">Pour créer un compte cloud (et retrouver ton glow-up sur tous tes appareils), configure d\'abord ton serveur dans la section <b>Notifications → ⚙️ Serveur</b> ci-dessous. En attendant, tout fonctionne en local sur ce téléphone 👍</p>';
+    return;
+  }
+  var isLogin=accountMode==="login";
+  box.innerHTML='<p class="muted small" style="margin:0 0 10px">'+(isLogin?"Connecte-toi pour retrouver ton compte.":"Crée ton compte pour sauvegarder et synchroniser tes données.")+'</p>'
+    +'<label class="lbl">Email</label><input type="email" id="accEmail" placeholder="toi@exemple.com" autocomplete="email" inputmode="email" />'
+    +'<label class="lbl">Mot de passe</label><input type="password" id="accPass" placeholder="6 caractères min" autocomplete="'+(isLogin?"current-password":"new-password")+'" />'
+    +'<p id="accMsg" class="small" style="margin:8px 0 0;line-height:1.5"></p>'
+    +'<button class="btn-glow full" id="accSubmit" style="margin-top:10px">'+(isLogin?"Me connecter":"Créer mon compte")+'</button>'
+    +'<button class="link-btn" id="accToggle" style="margin-top:8px">'+(isLogin?"Pas encore de compte ? Créer":"J'ai déjà un compte · Me connecter")+'</button>';
+  $("accToggle").onclick=function(){ accountMode=isLogin?"signup":"login"; renderAccount(); };
+  $("accSubmit").onclick=function(){
+    var em=($("accEmail").value||"").trim(), pw=$("accPass").value||"", msg=$("accMsg"), btn=$("accSubmit");
+    if(!em||!pw){ msg.textContent="Remplis l'email et le mot de passe."; return; }
+    btn.disabled=true; msg.textContent=isLogin?"Connexion…":"Création du compte…";
+    var fn=isLogin?doLogin:doSignup;
+    fn(em,pw).then(function(res){
+      if(!res.ok){ btn.disabled=false; msg.textContent="⚠️ "+res.msg; return; }
+      msg.textContent="Synchronisation…";
+      cloudPull().then(function(p){
+        toast(isLogin?"Connecté ✅":"Compte créé ✅");
+        if(p&&p.status==="pulled"){ renderApp(); switchTab("profil"); }
+        else { renderAccount(); renderTopbar(); }
+      });
+    }).catch(function(err){ btn.disabled=false; msg.textContent="⚠️ "+(err&&err.message==="no-server"?"serveur non configuré.":"connexion impossible."); });
+  };
+}
+
 /* ---- Notifications push (même app fermée, via serveur Cloudflare) ---- */
 var PUSH_VAPID="BGpwK7ROowWilbJs51Vk7B8yI2LJH-MXE7fw6CQPgnBThssfrGsSvOMy4j-RikGwELWJMC00cNEghVMNfUWUI00";
 function pushServer(){ return (localStorage.getItem("mogup.pushurl")||"").replace(/\/+$/,""); }
@@ -1542,6 +1677,11 @@ $("meBtn").onclick=function(){ switchTab("profil"); };
    =================================================================== */
 applyTheme();
 showStage();
+
+// Compte : si connecté, on récupère les données du cloud au démarrage
+if(isLogged()){
+  cloudPull().then(function(p){ if(p&&p.status==="pulled"){ showStage(); } });
+}
 
 if("serviceWorker" in navigator){
   window.addEventListener("load",function(){ navigator.serviceWorker.register("./sw.js").catch(function(){}); });

@@ -1,18 +1,22 @@
 /* =====================================================================
-   Mogup — serveur de notifications push (Cloudflare Worker)
+   Mogup — serveur Cloudflare Worker
+   Notifications push  +  comptes (email/mot de passe) + sauvegarde cloud
    ---------------------------------------------------------------------
    À coller dans un Worker Cloudflare (gratuit).
    Bindings nécessaires :
-     • KV namespace lié sous le nom  SUBS
+     • KV namespace lié sous le nom  SUBS   (sert pour push, comptes et data)
      • Variables / Secrets :
          VAPID_PUBLIC   (clé publique, base64url)
          VAPID_PRIVATE  (clé privée,  base64url)  <-- SECRET
          VAPID_SUBJECT  (ex : mailto:ton-email@exemple.com)
      • Cron Trigger :  *\/5 * * * *   (toutes les 5 minutes)
-   Aucune donnée perso stockée : juste l'abonnement push + les horaires.
+   Les mots de passe ne sont JAMAIS stockés en clair (PBKDF2 + sel).
+   Clés KV : sub:<hash> (push) · user:<hash> (compte) · data:<hash> (sauvegarde) · sess:<token>
    ===================================================================== */
 
 const FENETRE_MIN = 10; // on envoie si l'heure du rappel est passée depuis < 10 min
+const PBKDF2_ITERS = 150000;
+const SESSION_DAYS = 400;
 
 function cors(origin) {
   return {
@@ -38,7 +42,7 @@ export default {
     if (url.pathname === "/subscribe" && req.method === "POST") {
       const b = await req.json().catch(() => null);
       if (!b || !b.subscription || !b.subscription.endpoint) return json({ error: "bad request" }, 400);
-      const id = await sha256hex(b.subscription.endpoint);
+      const id = "sub:" + (await sha256hex(b.subscription.endpoint));
       const prev = await env.SUBS.get(id);
       const sent = prev ? (JSON.parse(prev).sent || {}) : {};
       const rec = {
@@ -54,7 +58,7 @@ export default {
 
     if (url.pathname === "/unsubscribe" && req.method === "POST") {
       const b = await req.json().catch(() => null);
-      if (b && b.endpoint) await env.SUBS.delete(await sha256hex(b.endpoint));
+      if (b && b.endpoint) await env.SUBS.delete("sub:" + (await sha256hex(b.endpoint)));
       return json({ ok: true });
     }
 
@@ -62,11 +66,75 @@ export default {
       const b = await req.json().catch(() => null);
       if (!b || !b.endpoint) return json({ error: "bad request" }, 400);
       const r = await sendPush(b.endpoint, env);
-      if (r.status === 404 || r.status === 410) await env.SUBS.delete(await sha256hex(b.endpoint));
+      if (r.status === 404 || r.status === 410) await env.SUBS.delete("sub:" + (await sha256hex(b.endpoint)));
       return json({ ok: r.ok, status: r.status });
     }
 
-    return new Response("Mogup push server ✅", { headers: cors(origin) });
+    /* ---------------- COMPTES ---------------- */
+    if (url.pathname === "/auth/signup" && req.method === "POST") {
+      const b = await req.json().catch(() => null);
+      const email = normEmail(b && b.email);
+      const pass = b && b.password;
+      if (!email) return json({ error: "email_invalide" }, 400);
+      if (!pass || String(pass).length < 6) return json({ error: "mdp_court" }, 400);
+      const uk = "user:" + (await sha256hex(email));
+      if (await env.SUBS.get(uk)) return json({ error: "email_existe" }, 409);
+      const hash = await hashPassword(String(pass));
+      await env.SUBS.put(uk, JSON.stringify({ email, pass: hash, createdAt: Date.now() }));
+      const token = await newSession(env, email);
+      return json({ ok: true, token, email });
+    }
+
+    if (url.pathname === "/auth/login" && req.method === "POST") {
+      const b = await req.json().catch(() => null);
+      const email = normEmail(b && b.email);
+      const pass = b && b.password;
+      if (!email || !pass) return json({ error: "champs_manquants" }, 400);
+      const uk = "user:" + (await sha256hex(email));
+      const raw = await env.SUBS.get(uk);
+      if (!raw) return json({ error: "identifiants" }, 401);
+      const user = JSON.parse(raw);
+      const ok = await verifyPassword(String(pass), user.pass);
+      if (!ok) return json({ error: "identifiants" }, 401);
+      const token = await newSession(env, email);
+      return json({ ok: true, token, email });
+    }
+
+    if (url.pathname === "/auth/me" && req.method === "POST") {
+      const b = await req.json().catch(() => null);
+      const email = await sessionEmail(env, b && b.token);
+      if (!email) return json({ error: "session" }, 401);
+      return json({ ok: true, email });
+    }
+
+    if (url.pathname === "/auth/logout" && req.method === "POST") {
+      const b = await req.json().catch(() => null);
+      if (b && b.token) await env.SUBS.delete("sess:" + b.token);
+      return json({ ok: true });
+    }
+
+    /* ---------------- SAUVEGARDE CLOUD ---------------- */
+    if (url.pathname === "/data/get" && req.method === "POST") {
+      const b = await req.json().catch(() => null);
+      const email = await sessionEmail(env, b && b.token);
+      if (!email) return json({ error: "session" }, 401);
+      const raw = await env.SUBS.get("data:" + (await sha256hex(email)));
+      if (!raw) return json({ ok: true, data: null, updatedAt: 0 });
+      const rec = JSON.parse(raw);
+      return json({ ok: true, data: rec.data, updatedAt: rec.updatedAt || 0 });
+    }
+
+    if (url.pathname === "/data/put" && req.method === "POST") {
+      const b = await req.json().catch(() => null);
+      const email = await sessionEmail(env, b && b.token);
+      if (!email) return json({ error: "session" }, 401);
+      if (!b || typeof b.data === "undefined") return json({ error: "no_data" }, 400);
+      const updatedAt = typeof b.updatedAt === "number" ? b.updatedAt : Date.now();
+      await env.SUBS.put("data:" + (await sha256hex(email)), JSON.stringify({ data: b.data, updatedAt }));
+      return json({ ok: true, updatedAt });
+    }
+
+    return new Response("Mogup server ✅", { headers: cors(origin) });
   },
 
   async scheduled(event, env, ctx) {
@@ -77,7 +145,7 @@ export default {
 async function runCron(env) {
   let cursor;
   do {
-    const page = await env.SUBS.list({ cursor, limit: 1000 });
+    const page = await env.SUBS.list({ prefix: "sub:", cursor, limit: 1000 });
     cursor = page.list_complete ? null : page.cursor;
     for (const k of page.keys) {
       const raw = await env.SUBS.get(k.name);
@@ -180,4 +248,50 @@ async function sha256hex(s) {
   return h;
 }
 
-export { vapidJWT, importVapidKey, sendPush, runCron, b64url, b64urlDecode, sha256hex };
+/* ---------------- Comptes : helpers ---------------- */
+function normEmail(e) {
+  if (!e || typeof e !== "string") return null;
+  e = e.trim().toLowerCase();
+  // validation simple mais stricte
+  if (!/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(e) || e.length > 200) return null;
+  return e;
+}
+async function hashPassword(pass) {
+  const salt = crypto.getRandomValues(new Uint8Array(16));
+  const bits = await pbkdf2(pass, salt, PBKDF2_ITERS);
+  return "pbkdf2$" + PBKDF2_ITERS + "$" + b64url(salt) + "$" + b64url(new Uint8Array(bits));
+}
+async function verifyPassword(pass, stored) {
+  if (!stored || typeof stored !== "string") return false;
+  const parts = stored.split("$");
+  if (parts.length !== 4 || parts[0] !== "pbkdf2") return false;
+  const iters = parseInt(parts[1], 10) || PBKDF2_ITERS;
+  const salt = b64urlDecode(parts[2]);
+  const expected = b64urlDecode(parts[3]);
+  const bits = new Uint8Array(await pbkdf2(pass, salt, iters));
+  // comparaison à temps constant
+  if (bits.length !== expected.length) return false;
+  let diff = 0;
+  for (let i = 0; i < bits.length; i++) diff |= bits[i] ^ expected[i];
+  return diff === 0;
+}
+async function pbkdf2(pass, salt, iters) {
+  const key = await crypto.subtle.importKey("raw", new TextEncoder().encode(pass), { name: "PBKDF2" }, false, ["deriveBits"]);
+  return crypto.subtle.deriveBits({ name: "PBKDF2", salt, iterations: iters, hash: "SHA-256" }, key, 256);
+}
+async function newSession(env, email) {
+  const token = b64url(crypto.getRandomValues(new Uint8Array(32)));
+  const exp = Date.now() + SESSION_DAYS * 86400000;
+  await env.SUBS.put("sess:" + token, JSON.stringify({ email, exp }), { expirationTtl: SESSION_DAYS * 86400 });
+  return token;
+}
+async function sessionEmail(env, token) {
+  if (!token || typeof token !== "string") return null;
+  const raw = await env.SUBS.get("sess:" + token);
+  if (!raw) return null;
+  let s; try { s = JSON.parse(raw); } catch (e) { return null; }
+  if (!s.exp || s.exp < Date.now()) { await env.SUBS.delete("sess:" + token); return null; }
+  return s.email || null;
+}
+
+export { vapidJWT, importVapidKey, sendPush, runCron, b64url, b64urlDecode, sha256hex, hashPassword, verifyPassword, normEmail, newSession, sessionEmail };

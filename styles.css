@@ -375,6 +375,13 @@ textarea{resize:none;line-height:1.5}
 .nutri-sum .ns-row b{font-weight:800}
 .nutri-advice{margin:10px 0 0;padding:12px 14px;border-radius:12px;font-size:13.5px;line-height:1.5;background:var(--grad-soft);border:1px solid var(--stroke-soft)}
 
+/* Compte cloud */
+.acc-logged{display:flex;align-items:center;gap:12px}
+.acc-ava{width:46px;height:46px;flex:none;border-radius:50%;background-image:var(--grad);display:flex;align-items:center;justify-content:center;font-size:22px}
+.acc-info{min-width:0}
+.acc-info b{display:block;font-size:14.5px;word-break:break-all}
+.acc-info p{margin:2px 0 0}
+
 /* iOS install hint */
 .ios-install{margin:4px 0 12px;padding:12px 14px;border-radius:14px;background:var(--grad-soft);border:1px solid var(--stroke-soft);font-size:13.5px;line-height:1.5}
 .ios-install b{font-size:13.5px}

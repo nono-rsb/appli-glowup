@@ -17,6 +17,39 @@
 <body>
   <div class="bg-aurora" aria-hidden="true"><span></span><span></span><span></span></div>
 
+  <!-- ====================== 0. COMPTE (email) ====================== -->
+  <section class="screen" id="scAuth" hidden>
+    <div class="screen-inner">
+      <div class="brand-xl">
+        <svg viewBox="0 0 100 100" fill="none" aria-label="Mogup" class="logo-xl">
+          <defs>
+            <linearGradient id="lga" x1="8" y1="6" x2="92" y2="94" gradientUnits="userSpaceOnUse">
+              <stop offset="0" stop-color="#5ce1ff"/><stop offset="0.5" stop-color="#9a5cff"/><stop offset="1" stop-color="#ff5ca8"/>
+            </linearGradient>
+          </defs>
+          <rect x="4" y="4" width="92" height="92" rx="26" fill="url(#lga)"/>
+          <polyline points="27,74 27,31 50,57 73,31 73,74" fill="none" stroke="#fff" stroke-width="9.5" stroke-linecap="round" stroke-linejoin="round"/>
+          <path d="M80 15 l2.6 7.2 7.2 2.6 -7.2 2.6 -2.6 7.2 -2.6 -7.2 -7.2 -2.6 7.2 -2.6 Z" fill="#fff"/>
+        </svg>
+        <h1>Mogup</h1>
+        <p class="sub" id="authSub">Crée ton compte pour retrouver ton glow-up<br/>sur tous tes appareils.</p>
+      </div>
+
+      <div class="glass card-pad">
+        <label class="lbl">Ton adresse email</label>
+        <input type="email" id="authEmail" placeholder="toi@exemple.com" autocomplete="email" inputmode="email" />
+        <label class="lbl">Ton mot de passe</label>
+        <input type="password" id="authPass" placeholder="6 caractères minimum" autocomplete="new-password" />
+        <p id="authMsg" class="small" style="margin:8px 0 0;line-height:1.5"></p>
+      </div>
+
+      <button class="btn-glow" id="authSubmit">Créer mon compte →</button>
+      <button class="link-btn" id="authToggle" style="margin-top:4px">J'ai déjà un compte · Me connecter</button>
+      <button class="link-btn" id="authSkip" style="margin-top:2px;opacity:.75">Continuer sans compte →</button>
+      <p class="fineprint" id="authNote">🔒 Ton compte vit sur ton propre serveur Cloudflare. Tu peux aussi continuer sans compte (tout reste alors sur ce téléphone).</p>
+    </div>
+  </section>
+
   <!-- ====================== 1. BIENVENUE / COMPTE ====================== -->
   <section class="screen" id="scWelcome" hidden>
     <div class="screen-inner">
@@ -42,8 +75,8 @@
         <div class="avatar-pick" id="wAvatars"></div>
       </div>
 
-      <button class="btn-glow" id="wStart">Créer mon compte →</button>
-      <p class="fineprint">🔒 Tout reste sur ton téléphone. Aucune donnée envoyée en ligne (sauf à Google si tu actives l'IA).</p>
+      <button class="btn-glow" id="wStart">Continuer →</button>
+      <p class="fineprint">🔒 Tes données restent privées. Sans compte, tout reste sur ce téléphone.</p>
     </div>
   </section>
 
@@ -249,6 +282,9 @@
           <span class="me-ava big" id="pAvatar">😎</span>
           <div><b id="pPseudo" class="pname">toi</b><p class="muted small" id="pLevel"></p><p class="muted small" id="pSince"></p></div>
         </div>
+
+        <h3 class="s-title">Mon compte ☁️</h3>
+        <div class="glass card-pad" id="accountCard"></div>
 
         <h3 class="s-title">Analyse IA 🤖</h3>
         <div class="glass card-pad">
