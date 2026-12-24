@@ -404,7 +404,7 @@ var COACH_SYSTEM =
 "Tu réponds TOUJOURS en français et UNIQUEMENT par un JSON valide conforme au schéma demandé, sans aucun texte autour.";
 
 /* ----- Appel Gemini (client, clé de l'utilisateur) ----- */
-var MODELS=["gemini-2.0-flash","gemini-2.5-flash","gemini-1.5-flash","gemini-1.5-flash-latest","gemini-flash-latest"];
+var MODELS=["gemini-2.5-flash","gemini-2.0-flash","gemini-2.5-flash-lite","gemini-2.0-flash-lite","gemini-flash-latest","gemini-flash-lite-latest"];
 function geminiAnalyze(){
   var key=localStorage.getItem(KEY_GEMINI);
   var a=state.onboarding.answers||{};
@@ -430,15 +430,16 @@ function geminiAnalyze(){
 }
 var TRANSIENT=[500,502,503,504];
 var lastErr=null;
+var MAX_RETRY=3;
 function delay(ms){ return new Promise(function(r){ setTimeout(r,ms); }); }
 function tryModels(models,key,body){
-  // Essaie toute la chaîne ; réessaie 2× avec backoff si surcharge temporaire (503…)
-  return withRetry(function(){ return callChain(models.slice(),key,body,false); },2);
+  // Essaie toute la chaîne de modèles ; réessaie avec backoff croissant si surcharge temporaire (503…)
+  return withRetry(function(){ return callChain(models.slice(),key,body,false); },MAX_RETRY);
 }
 function withRetry(fn,left){
   return fn().catch(function(err){
     var s=err&&err.status;
-    if(left>0 && TRANSIENT.indexOf(s)>=0) return delay(1600).then(function(){ return withRetry(fn,left-1); });
+    if(left>0 && TRANSIENT.indexOf(s)>=0){ var wait=1500*(MAX_RETRY-left+1); return delay(wait).then(function(){ return withRetry(fn,left-1); }); }
     throw err;
   });
 }
@@ -1465,7 +1466,7 @@ function chatAnswer(txt){
   return tryModelsText(chain,key,body);
 }
 // variante qui renvoie du TEXTE (pas de parseJson)
-function tryModelsText(models,key,body){ return withRetry(function(){ return callChainText(models.slice(),key,body,false); },2); }
+function tryModelsText(models,key,body){ return withRetry(function(){ return callChainText(models.slice(),key,body,false); },MAX_RETRY); }
 function callChainText(models,key,body,didDiscover){
   if(!models.length){
     if(!didDiscover && lastErr && lastErr.status===404) return discoverModel(key).then(function(m){ localStorage.setItem(KEY_MODEL,m); return callModelText(m,key,body); });
