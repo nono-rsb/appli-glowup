@@ -1509,6 +1509,7 @@ function arw(a,b){ // flèche de mouvement (jaune)
     +'<path d="M'+a[0]+' '+a[1]+' L'+b[0]+' '+b[1]+'"/><path d="M'+b[0]+' '+b[1]+' L'+x1+' '+y1+' M'+b[0]+' '+b[1]+' L'+x2+' '+y2+'"/></g>';
 }
 function fline(a,b,c,w){ return '<path d="M'+a[0]+' '+a[1]+' L'+b[0]+' '+b[1]+'" stroke="'+(c||'rgba(255,255,255,.28)')+'" stroke-width="'+(w||4)+'" stroke-linecap="round" fill="none"/>'; }
+function bbar(a,b){ return fline(a,b,'rgba(255,255,255,.6)',4)+'<circle cx="'+a[0]+'" cy="'+a[1]+'" r="6.5" fill="url(#figGrad)"/><circle cx="'+b[0]+'" cy="'+b[1]+'" r="6.5" fill="url(#figGrad)"/>'; }
 var ILL={
   pushup:   fig({head:[122,42,9],neck:[112,48],hip:[62,62],arms:[[[108,66],[110,86]]],legs:[[[42,72],[22,84]]]})+arw([88,70],[88,52]),
   squat:    fig({head:[74,20,9],neck:[74,30],hip:[80,54],arms:[[[92,50],[104,46]]],legs:[[[62,64],[66,90]]]})+arw([100,40],[100,56]),
@@ -1522,6 +1523,13 @@ var ILL={
   climber:  fig({head:[124,54,9],neck:[114,58],hip:[66,64],arms:[[[116,70],[120,84]]],legs:[[[48,74],[30,84]],[[72,76],[82,84]]]})+arw([74,80],[88,80]),
   sideplank:fig({head:[112,48,9],neck:[106,54],hip:[60,72],arms:[[[110,66],[120,86]],[[100,46],[98,32]]],legs:[[[42,80],[26,86]]]}),
   burpee:   fig({head:[75,14,9],neck:[75,24],hip:[75,50],arms:[[[58,30],[50,12]],[[92,30],[100,12]]],legs:[[[66,64],[62,80]],[[84,64],[88,80]]]})+arw([112,40],[112,20]),
+  // Muscu (barre + disques)
+  barbellsquat: fig({head:[75,24,9],neck:[75,34],hip:[78,56],arms:[[[70,38],[64,34]]],legs:[[[62,66],[66,90]]]})+bbar([56,34],[94,34])+arw([102,44],[102,60]),
+  deadlift: fig({head:[118,40,9],neck:[108,44],hip:[64,58],arms:[[[104,62],[102,78]]],legs:[[[50,70],[46,90]]]})+bbar([88,80],[116,80])+arw([120,62],[120,46]),
+  bench:    fline([26,70],[94,70],'rgba(255,255,255,.3)',5)+fline([32,70],[32,90],'rgba(255,255,255,.22)',3)+fline([88,70],[88,90],'rgba(255,255,255,.22)',3)+fig({head:[38,62,8],neck:[50,64],hip:[84,65],arms:[[[50,50],[52,38]]],legs:[[[94,78],[102,90]]]})+bbar([40,36],[64,36])+arw([68,52],[68,38]),
+  ohp:      fig({head:[75,30,9],neck:[75,38],hip:[75,64],arms:[[[66,26],[64,14]],[[84,26],[86,14]]],legs:[[[68,78],[66,92]],[[82,78],[84,92]]]})+bbar([54,12],[96,12])+arw([112,34],[112,18]),
+  row:      fig({head:[116,44,9],neck:[106,48],hip:[62,60],arms:[[[96,62],[90,56]]],legs:[[[48,72],[44,90]]]})+bbar([78,56],[102,56])+arw([104,70],[104,56]),
+  curl:     fig({head:[75,20,9],neck:[75,30],hip:[75,60],arms:[[[80,46],[72,36]]],legs:[[[70,76],[68,92]],[[80,76],[82,92]]]})+bbar([60,36],[84,36])+arw([92,46],[92,34]),
   // Visage
   posture:  '<path d="M75 12 L75 92" stroke="#ffd24a" stroke-width="2" stroke-dasharray="4 5" fill="none"/>'+fig({head:[75,22,9],neck:[75,32],hip:[75,60],arms:[[[75,44],[76,56]]],legs:[[[73,76],[72,92]],[[77,76],[78,92]]]})+arw([88,22],[80,24]),
   mewing:   '<circle cx="75" cy="50" r="30" fill="none" stroke="url(#figGrad)" stroke-width="5"/>'
@@ -1567,6 +1575,15 @@ var ROUTINES={
       ["Mountain climbers","En planche, ramène les genoux vers la poitrine","30 s","climber"],
       ["Gainage latéral","Sur un bras, corps droit sur le côté","30 s/côté","sideplank"],
       ["Burpees","Squat → planche → saut explosif","x10","burpee"]
+    ]},
+    {h:"🔥 Hard — muscu lourde (salle, avancé)",sub:"Charges lourdes, technique parfaite. 4-5 séries, 2-3 min de repos. Pas pour débuter.",steps:[
+      ["Squat barre","Roi des jambes. Descends sous la parallèle, dos gainé","4 × 5","barbellsquat"],
+      ["Soulevé de terre","Full-body brutal. Dos plat, pousse avec les jambes","4 × 5","deadlift"],
+      ["Développé couché","Pecs/épaules/triceps. Barre contrôlée jusqu'à la poitrine","4 × 6","bench"],
+      ["Développé militaire","Épaules 3D. Gainage serré, barre au-dessus de la tête","4 × 6","ohp"],
+      ["Rowing barre buste penché","Dos épais. Tire la barre vers le nombril","4 × 8","row"],
+      ["Tractions lestées","Dos large en V. Ajoute du poids à la ceinture","4 × 6","pullup"],
+      ["Curl barre biceps","Finition bras, strict sans élan","3 × 10","curl"]
     ]}
   ],
   "Visage 🗿":[
