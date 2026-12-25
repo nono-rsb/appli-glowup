@@ -1530,6 +1530,10 @@ var ILL={
   ohp:      fig({head:[75,30,9],neck:[75,38],hip:[75,64],arms:[[[66,26],[64,14]],[[84,26],[86,14]]],legs:[[[68,78],[66,92]],[[82,78],[84,92]]]})+bbar([54,12],[96,12])+arw([112,34],[112,18]),
   row:      fig({head:[116,44,9],neck:[106,48],hip:[62,60],arms:[[[96,62],[90,56]]],legs:[[[48,72],[44,90]]]})+bbar([78,56],[102,56])+arw([104,70],[104,56]),
   curl:     fig({head:[75,20,9],neck:[75,30],hip:[75,60],arms:[[[80,46],[72,36]]],legs:[[[70,76],[68,92]],[[80,76],[82,92]]]})+bbar([60,36],[84,36])+arw([92,46],[92,34]),
+  // Calisthénie avancée (sans matériel)
+  pistol:   fig({head:[74,32,9],neck:[74,42],hip:[72,60],arms:[[[88,44],[104,42]]],legs:[[[58,74],[70,90]],[[98,60],[118,58]]]})+arw([40,50],[40,64]),
+  pike:     fig({head:[50,74,8],neck:[58,66],hip:[78,40],arms:[[[48,78],[40,86]]],legs:[[[96,64],[110,86]]]})+arw([64,78],[57,86]),
+  jumpsquat:fig({head:[75,22,9],neck:[75,32],hip:[76,54],arms:[[[64,40],[54,34]]],legs:[[[64,66],[70,80]],[[88,66],[82,80]]]})+arw([108,44],[108,24]),
   // Visage
   posture:  '<path d="M75 12 L75 92" stroke="#ffd24a" stroke-width="2" stroke-dasharray="4 5" fill="none"/>'+fig({head:[75,22,9],neck:[75,32],hip:[75,60],arms:[[[75,44],[76,56]]],legs:[[[73,76],[72,92]],[[77,76],[78,92]]]})+arw([88,22],[80,24]),
   mewing:   '<circle cx="75" cy="50" r="30" fill="none" stroke="url(#figGrad)" stroke-width="5"/>'
@@ -1584,6 +1588,15 @@ var ROUTINES={
       ["Rowing barre buste penché","Dos épais. Tire la barre vers le nombril","4 × 8","row"],
       ["Tractions lestées","Dos large en V. Ajoute du poids à la ceinture","4 × 6","pullup"],
       ["Curl barre biceps","Finition bras, strict sans élan","3 × 10","curl"]
+    ]},
+    {h:"🔥 Hard — sans matériel (avancé)",sub:"Calisthénie intense : explosivité + contrôle. 4 tours, repos court.",steps:[
+      ["Pompes explosives (claquées)","Pousse fort pour décoller les mains du sol","4 × 8","pushup"],
+      ["Pistol squats (1 jambe)","Squat complet sur une jambe, l'autre tendue devant","4 × 6/jambe","pistol"],
+      ["Pike push-ups","Bassin haut, descends la tête vers le sol (épaules)","4 × 8","pike"],
+      ["Dips sur chaises","Amplitude max, descends bien bas puis remonte","4 × 12","dips"],
+      ["Squats sautés","Explosif, réception souple et silencieuse","4 × 15","jumpsquat"],
+      ["Burpees enchaînés","Sans pause entre les reps, rythme max","4 × 12","burpee"],
+      ["Gainage / hollow hold","Abdos serrés, bas du dos bien plaqué au sol","4 × 45 s","plank"]
     ]}
   ],
   "Visage 🗿":[
