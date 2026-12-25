@@ -1491,39 +1491,93 @@ function callModelText(model,key,body){
 /* ===================================================================
    ROUTINES & GUIDES
    =================================================================== */
+/* ---- Illustrations SVG (petit personnage qui montre le mouvement) ---- */
+function seg(a,b,w){ return '<path d="M'+a[0]+' '+a[1]+' L'+b[0]+' '+b[1]+'" stroke-width="'+(w||6)+'"/>'; }
+function fig(p){
+  var g='<g fill="none" stroke="url(#figGrad)" stroke-linecap="round" stroke-linejoin="round">';
+  g+=seg(p.neck,p.hip,8);
+  (p.arms||[]).forEach(function(a){ g+=seg(p.neck,a[0],6)+seg(a[0],a[1],6); });
+  (p.legs||[]).forEach(function(l){ g+=seg(p.hip,l[0],7)+seg(l[0],l[1],7); });
+  g+='</g><circle cx="'+p.head[0]+'" cy="'+p.head[1]+'" r="'+p.head[2]+'" fill="url(#figGrad)"/>';
+  return g;
+}
+function arw(a,b){ // flèche de mouvement (jaune)
+  var ang=Math.atan2(b[1]-a[1],b[0]-a[0]),h=6;
+  var x1=(b[0]-h*Math.cos(ang-0.5)).toFixed(1),y1=(b[1]-h*Math.sin(ang-0.5)).toFixed(1);
+  var x2=(b[0]-h*Math.cos(ang+0.5)).toFixed(1),y2=(b[1]-h*Math.sin(ang+0.5)).toFixed(1);
+  return '<g stroke="#ffd24a" fill="none" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round">'
+    +'<path d="M'+a[0]+' '+a[1]+' L'+b[0]+' '+b[1]+'"/><path d="M'+b[0]+' '+b[1]+' L'+x1+' '+y1+' M'+b[0]+' '+b[1]+' L'+x2+' '+y2+'"/></g>';
+}
+function fline(a,b,c,w){ return '<path d="M'+a[0]+' '+a[1]+' L'+b[0]+' '+b[1]+'" stroke="'+(c||'rgba(255,255,255,.28)')+'" stroke-width="'+(w||4)+'" stroke-linecap="round" fill="none"/>'; }
+var ILL={
+  pushup:   fig({head:[122,42,9],neck:[112,48],hip:[62,62],arms:[[[108,66],[110,86]]],legs:[[[42,72],[22,84]]]})+arw([88,70],[88,52]),
+  squat:    fig({head:[74,20,9],neck:[74,30],hip:[80,54],arms:[[[92,50],[104,46]]],legs:[[[62,64],[66,90]]]})+arw([100,40],[100,56]),
+  plank:    fig({head:[124,54,9],neck:[114,58],hip:[64,64],arms:[[[108,72],[126,84]]],legs:[[[44,74],[26,84]]]}),
+  lunge:    fig({head:[76,18,9],neck:[77,28],hip:[80,52],arms:[[[74,44],[72,58]]],legs:[[[62,66],[60,90]],[[98,70],[114,90]]]}),
+  pullup:   fline([38,12],[112,12],'rgba(255,255,255,.35)',5)+fig({head:[75,30,9],neck:[75,40],hip:[75,66],arms:[[[62,26],[58,14]],[[88,26],[92,14]]],legs:[[[68,82],[66,94]],[[82,82],[84,94]]]})+arw([118,38],[118,20]),
+  lateral:  fig({head:[75,18,9],neck:[75,28],hip:[75,60],arms:[[[56,30],[40,30]],[[94,30],[110,30]]],legs:[[[68,76],[66,92]],[[82,76],[84,92]]]})+arw([40,44],[40,32])+arw([110,44],[110,32]),
+  dips:     fline([86,52],[118,52],'rgba(255,255,255,.35)',5)+fig({head:[80,22,9],neck:[80,32],hip:[80,60],arms:[[[94,46],[100,52]]],legs:[[[70,72],[60,88]]]})+arw([66,56],[66,70]),
+  crunch:   fig({head:[92,68,8],neck:[86,76],hip:[70,84],arms:[[[94,70],[98,62]]],legs:[[[52,72],[40,88]]]})+arw([98,76],[102,64]),
+  legraise: fig({head:[26,84,8],neck:[38,84],hip:[62,84],arms:[[[48,86],[36,88]]],legs:[[[68,64],[72,44]]]})+arw([82,58],[82,42]),
+  climber:  fig({head:[124,54,9],neck:[114,58],hip:[66,64],arms:[[[116,70],[120,84]]],legs:[[[48,74],[30,84]],[[72,76],[82,84]]]})+arw([74,80],[88,80]),
+  sideplank:fig({head:[112,48,9],neck:[106,54],hip:[60,72],arms:[[[110,66],[120,86]],[[100,46],[98,32]]],legs:[[[42,80],[26,86]]]}),
+  burpee:   fig({head:[75,14,9],neck:[75,24],hip:[75,50],arms:[[[58,30],[50,12]],[[92,30],[100,12]]],legs:[[[66,64],[62,80]],[[84,64],[88,80]]]})+arw([112,40],[112,20]),
+  // Visage
+  posture:  '<path d="M75 12 L75 92" stroke="#ffd24a" stroke-width="2" stroke-dasharray="4 5" fill="none"/>'+fig({head:[75,22,9],neck:[75,32],hip:[75,60],arms:[[[75,44],[76,56]]],legs:[[[73,76],[72,92]],[[77,76],[78,92]]]})+arw([88,22],[80,24]),
+  mewing:   '<circle cx="75" cy="50" r="30" fill="none" stroke="url(#figGrad)" stroke-width="5"/>'
+            +'<circle cx="65" cy="44" r="2.6" fill="url(#figGrad)"/><circle cx="85" cy="44" r="2.6" fill="url(#figGrad)"/>'
+            +fline([64,64],[86,64],'url(#figGrad)',4)
+            +'<path d="M60 58 Q75 54 90 58" stroke="#ffd24a" stroke-width="2.4" fill="none" stroke-dasharray="3 3"/>'
+            +arw([75,66],[75,56]),
+  chew:     '<circle cx="75" cy="48" r="30" fill="none" stroke="url(#figGrad)" stroke-width="5"/>'
+            +'<circle cx="65" cy="42" r="2.6" fill="url(#figGrad)"/><circle cx="85" cy="42" r="2.6" fill="url(#figGrad)"/>'
+            +'<path d="M52 56 Q75 80 98 56" stroke="#ffd24a" stroke-width="4" fill="none" stroke-linecap="round"/>'
+            +'<path d="M46 50 Q42 56 46 62" stroke="#ffd24a" stroke-width="2.4" fill="none" stroke-linecap="round"/>'
+            +'<path d="M104 50 Q108 56 104 62" stroke="#ffd24a" stroke-width="2.4" fill="none" stroke-linecap="round"/>'
+};
+function illSVG(key){
+  if(!ILL[key]) return "";
+  return '<svg class="ill" viewBox="0 0 150 100" preserveAspectRatio="xMidYMid meet" aria-hidden="true">'
+    +'<defs><linearGradient id="figGrad" x1="0" y1="0" x2="150" y2="100" gradientUnits="userSpaceOnUse">'
+    +'<stop offset="0" stop-color="#5ce1ff"/><stop offset="0.5" stop-color="#9a5cff"/><stop offset="1" stop-color="#ff5ca8"/></linearGradient></defs>'
+    +(ILL_NOGROUND[key]?'':'<path d="M14 92 L136 92" stroke="rgba(255,255,255,.18)" stroke-width="3" stroke-linecap="round"/>')
+    +ILL[key]+'</svg>';
+}
+var ILL_NOGROUND={pullup:1,mewing:1,chew:1};
+
 var ROUTINES={
   "Sport 💪":[
     {h:"Séance débutant (maison, 15 min)",sub:"Sans matériel. 3 tours.",steps:[
-      ["Pompes (sur genoux si besoin)","Pecs, épaules, triceps","x10"],
-      ["Squats","Cuisses, fessiers","x15"],
-      ["Gainage (planche)","Abdos profonds","30 s"],
-      ["Fentes alternées","Jambes, équilibre","x10/jambe"],
+      ["Pompes (sur genoux si besoin)","Corps gainé, descends la poitrine vers le sol","x10","pushup"],
+      ["Squats","Pieds écartés, descends fesses en arrière, dos droit","x15","squat"],
+      ["Gainage (planche)","Sur les avant-bras, corps bien droit, abdos serrés","30 s","plank"],
+      ["Fentes alternées","Grand pas, genou arrière vers le sol","x10/jambe","lunge"],
       ["Repos entre les tours","Récupération","60 s"]
     ]},
     {h:"Haut du corps (physique en V)",sub:"L'esthétique = épaules + dos larges.",steps:[
-      ["Pompes larges","Pecs + épaules","x12"],
-      ["Pompes diamant","Triceps","x8"],
-      ["Tractions (ou rows élastique)","Dos, biceps","x6"],
-      ["Élévations latérales (bouteilles d'eau)","Largeur d'épaules","x15"],
-      ["Dips sur chaise","Triceps, pecs bas","x10"]
+      ["Pompes larges","Mains plus écartées, cible les pecs","x12","pushup"],
+      ["Pompes diamant","Mains en triangle sous la poitrine, cible les triceps","x8","pushup"],
+      ["Tractions (ou rows élastique)","Suspendu à une barre, tire-toi vers le haut","x6","pullup"],
+      ["Élévations latérales","Bras tendus, monte les bras sur les côtés","x15","lateral"],
+      ["Dips sur chaise","Mains sur le bord, descends le corps puis remonte","x10","dips"]
     ]},
     {h:"Abdos & cardio (10 min)",sub:"Pour révéler la sangle abdominale.",steps:[
-      ["Crunchs","Abdos haut","x20"],
-      ["Relevés de jambes","Abdos bas","x15"],
-      ["Mountain climbers","Cardio + abdos","30 s"],
-      ["Gainage latéral","Obliques","30 s/côté"],
-      ["Burpees","Cardio full-body","x10"]
+      ["Crunchs","Allongé, décolle les épaules vers les genoux","x20","crunch"],
+      ["Relevés de jambes","Allongé, monte les jambes tendues à la verticale","x15","legraise"],
+      ["Mountain climbers","En planche, ramène les genoux vers la poitrine","30 s","climber"],
+      ["Gainage latéral","Sur un bras, corps droit sur le côté","30 s/côté","sideplank"],
+      ["Burpees","Squat → planche → saut explosif","x10","burpee"]
     ]}
   ],
   "Visage 🗿":[
     {h:"Mewing & posture",sub:"Effets lents mais réels, à tenir dans le temps.",steps:[
-      ["Langue à plat contre le palais","Toute la langue, pas juste la pointe","toute la journée"],
-      ["Dents légèrement en contact, lèvres fermées","Position de repos correcte","en continu"],
-      ["Menton rentré, nuque longue","Évite le \"tech neck\"","toute la journée"],
-      ["Dos droit, épaules en arrière","Change l'allure immédiatement","en continu"]
+      ["Langue à plat contre le palais","Toute la langue poussée vers le haut, pas juste la pointe","toute la journée","mewing"],
+      ["Dents en contact, lèvres fermées","Position de repos correcte de la bouche","en continu","mewing"],
+      ["Menton rentré, nuque longue","Rentre le menton, grandis-toi — évite le \"tech neck\"","toute la journée","posture"],
+      ["Dos droit, épaules en arrière","Aligne oreille-épaule-hanche. Change l'allure direct","en continu","posture"]
     ]},
     {h:"Jawline & définition",sub:"Complète une bonne hygiène de vie (le gras du visage compte le plus).",steps:[
-      ["Chewing-gum sans sucre (costaud)","Travaille les masséters","10-15 min/j"],
+      ["Chewing-gum sans sucre (costaud)","Mâche des 2 côtés, travaille les masséters","10-15 min/j","chew"],
       ["Baisser un léger % de gras","Révèle la mâchoire","alimentation"],
       ["Moins de sel le soir","Réduit la rétention d'eau","quotidien"],
       ["Bien dormir + hydratation","Dégonfle le visage","8h + 2L"]
@@ -1567,7 +1621,8 @@ function renderRoutineBody(){
   (ROUTINES[routineCat]||[]).forEach(function(bl){
     var el=document.createElement("div"); el.className="routine-block";
     var steps=bl.steps.map(function(s){
-      return '<div class="routine-step"><span class="rs-n">'+(s[2]&&s[2].length<=3&&/^\d+$/.test(s[2])?s[2]:"•")+'</span>'
+      var ill=s[3]&&ILL[s[3]]?'<div class="rs-ill">'+illSVG(s[3])+'</div>':'<span class="rs-n">'+(s[2]&&s[2].length<=3&&/^\d+$/.test(s[2])?s[2]:"•")+'</span>';
+      return '<div class="routine-step">'+ill
         +'<div class="rs-txt"><b>'+esc(s[0])+'</b><small>'+esc(s[1])+'</small></div>'
         +(s[2]&&!/^\d+$/.test(s[2])?'<span class="rs-reps">'+esc(s[2])+'</span>':'')+'</div>';
     }).join("");
