@@ -137,7 +137,19 @@
   <!-- ====================== 4. ANALYSE (chargement + résultat onboarding) ====================== -->
   <section class="screen" id="scAnalyzing" hidden>
     <div class="screen-inner center">
-      <div class="scan-orb"><div class="scan-face" id="scanFace">🙂</div><div class="scan-ring"></div></div>
+      <div class="scanner" id="scanner">
+        <div class="scan-hud left" id="scanHudL"></div>
+        <div class="scan-frame">
+          <img id="scanPhoto" class="scan-photo" alt="">
+          <div class="scan-face" id="scanFace">🙂</div>
+          <div class="scan-grid"></div>
+          <div class="scan-reticle"></div>
+          <div class="scan-line"></div>
+          <span class="scan-corner tl"></span><span class="scan-corner tr"></span>
+          <span class="scan-corner bl"></span><span class="scan-corner br"></span>
+        </div>
+        <div class="scan-hud right" id="scanHudR"></div>
+      </div>
       <h2 id="scanTitle">Analyse en cours…</h2>
       <p class="sub" id="scanStep">Lecture de tes traits…</p>
     </div>

@@ -268,7 +268,7 @@ function finishQuiz(){
    =================================================================== */
 var lastAiError=null;
 function runAnalysis(fromOnboarding){
-  if(fromOnboarding){ hideAllScreens(); $("scAnalyzing").hidden=false; }
+  hideAllScreens(); $("scAnalyzing").hidden=false; window.scrollTo(0,0);
   var hasPhotos = !!(state.photos.front||state.photos.left||state.photos.right);
   var key = localStorage.getItem(KEY_GEMINI);
   animateScan();
@@ -292,14 +292,30 @@ function runAnalysis(fromOnboarding){
     }, 1400);
   }
 }
-var scanTimer=null;
+var scanTimer=null, hudTimer=null;
+function hudLine(){ var s=""; for(var i=0;i<4;i++) s+=Math.floor(Math.random()*10); return s; }
+function fillHud(){
+  var tags=["SCAN","FACE","SKIN","EYES","JAW","SYMM","RATIO","TONE","HARM","DEPTH","AXIS","MESH"];
+  ["scanHudL","scanHudR"].forEach(function(id){
+    var el=$(id); if(!el) return; var h="";
+    for(var i=0;i<6;i++){ h+='<span>'+(Math.random()<.5?tags[Math.floor(Math.random()*tags.length)]:hudLine())+'</span>'; }
+    el.innerHTML=h;
+  });
+}
 function animateScan(){
-  var faces=["🙂","😎","🧐","✨","🗿"], steps=["Lecture de tes traits…","Analyse de la peau…","Mesure des proportions…","Évaluation du potentiel…","Construction de ton plan…"];
-  var i=0; clearInterval(scanTimer);
-  scanTimer=setInterval(function(){ i=(i+1)%steps.length; if($("scanFace"))$("scanFace").textContent=faces[i]; if($("scanStep"))$("scanStep").textContent=steps[i]; },900);
+  var faces=["🙂","😎","🧐","✨","🗿"], steps=["Lecture de tes traits…","Analyse de la peau…","Mesure des proportions…","Détection de la symétrie…","Évaluation du potentiel…","Construction de ton plan…"];
+  // charge la photo dans le scanner
+  var img=$("scanPhoto"), face=$("scanFace");
+  var src=state.photos&&(state.photos.front||state.photos.left||state.photos.right);
+  if(img&&src){ img.src=src; img.style.display="block"; if(face)face.style.display="none"; }
+  else { if(img)img.style.display="none"; if(face)face.style.display="flex"; }
+  fillHud();
+  var i=0; clearInterval(scanTimer); clearInterval(hudTimer);
+  scanTimer=setInterval(function(){ i=(i+1)%steps.length; if($("scanFace"))$("scanFace").textContent=faces[i%faces.length]; if($("scanStep"))$("scanStep").textContent=steps[i]; },900);
+  hudTimer=setInterval(fillHud,420);
 }
 function finishAnalysis(fromOnboarding,msg){
-  clearInterval(scanTimer);
+  clearInterval(scanTimer); clearInterval(hudTimer);
   state.stage="app"; save();
   showStage();
   switchTab("analyse");
@@ -728,11 +744,14 @@ function renderAnalyse(){
   });
 }
 $("reanalyzeBtn").onclick=function(){
+  var btn=this;
+  btn.classList.remove("btn-scanning"); void btn.offsetWidth; btn.classList.add("btn-scanning");
+  try{ if(navigator.vibrate) navigator.vibrate(18); }catch(e){}
   var hasPhotos=!!(state.photos.front||state.photos.left||state.photos.right);
   var key=localStorage.getItem(KEY_GEMINI);
   if(!hasPhotos){ toast("Ajoute d'abord des photos (Profil → refaire, ou onboarding)"); }
   if(!key){ toast("Ajoute ta clé IA dans Profil 🤖"); }
-  runAnalysis(false);
+  setTimeout(function(){ runAnalysis(false); },160);
 };
 $("shareCardBtn").onclick=shareCard;
 
